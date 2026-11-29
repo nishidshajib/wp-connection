@@ -27,6 +27,10 @@ class WPC_Settings {
 			'trash_posts'    => array( 'Move to trash', 'Recoverable from Trash.', 'write', 'content', true ),
 			'delete_posts'   => array( 'Delete permanently', 'Cannot be undone.', 'destructive', 'content', false ),
 			'terms'          => array( 'Categories and tags', 'Create and edit terms.', 'write', 'content', true ),
+			'context'        => array( 'Get context and skills', 'Site instructions, setup, skills and memory, read at the start of each session.', 'read', 'ai', true ),
+			'skills'         => array( 'Save skills', 'Let the AI save new skill playbooks (you can edit or switch them off).', 'write', 'ai', true ),
+			'memory'         => array( 'Memory', 'Let the AI remember facts about this site between sessions.', 'write', 'ai', true ),
+			'history'        => array( 'Read change history', 'The AI can see what was changed recently (undo stays with you).', 'read', 'ai', true ),
 			'seo'            => array( 'SEO fields', 'Edit SEO title, description, focus keyword, canonical, noindex and social fields in Yoast SEO, Rank Math or All in One SEO.', 'write', 'content', true ),
 			'import_media'   => array( 'Import media from URL', 'Copy images from allowed hosts into the media library.', 'write', 'content', true ),
 			'read_files'     => array( 'List and read files', 'Inspect theme and plugin code.', 'read', 'files', true ),
@@ -47,6 +51,7 @@ class WPC_Settings {
 			'plugins' => array( 'Plugins & themes', 'Only approved plugins should be installed. Every install is logged.' ),
 			'content' => array( 'Content', 'Pages, posts, page builder data, SEO fields, categories and media.' ),
 			'files'   => array( 'Files', 'Limited to the folders on the Files & network tab.' ),
+			'ai'      => array( 'Context, skills & memory', 'How the AI learns this site and follows your rules.' ),
 		);
 	}
 
@@ -58,6 +63,12 @@ class WPC_Settings {
 		return array(
 			'enabled'         => true,
 			'client'          => '',
+			'site_instructions' => '',
+			'memory_on'       => true,
+			'skills_off'      => array(),
+			'history_days'    => 30,
+			'read_mode'       => false,
+			'stop_key'        => '',
 			'oauth_on'        => false,
 			'oauth_redirect_hosts' => '',
 			'github_repo'     => WPC_GITHUB_REPO,
@@ -120,6 +131,16 @@ class WPC_Settings {
 		$s = array_merge( self::all(), $values );
 		update_option( self::OPTION, $s, false );
 		self::$cache = null;
+	}
+
+	/** Secret for the emergency-stop link, created on first use. */
+	public static function stop_key() {
+		$k = (string) self::get( 'stop_key' );
+		if ( strlen( $k ) < 20 ) {
+			$k = wp_generate_password( 32, false, false );
+			self::save( array( 'stop_key' => $k ) );
+		}
+		return $k;
 	}
 
 	/** Lines of a textarea setting as a clean lower-case list. */

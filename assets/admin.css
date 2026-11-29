@@ -85,3 +85,5 @@
 .wpc-next [hidden]{display:none}
 .wpc-checks{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:center;margin:0 0 20px}
 .wpc-welcome .button-link{margin-top:12px;color:var(--wpc-brand)}
+.wpc-pre{white-space:pre-wrap;word-break:break-word;padding:12px;max-height:420px;overflow:auto}
+.wpc .wpc-card textarea.large-text{margin:8px 0}

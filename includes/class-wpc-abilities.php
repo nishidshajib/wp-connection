@@ -41,6 +41,12 @@ class WPC_Abilities {
 		$root = array( 'type' => 'string', 'description' => 'Folder key. Call site-info to see available folders (e.g. theme, calculator, mu-plugins, content = wp-content read-only).' );
 
 		return array(
+			'get-context'      => array( 'Get site context', 'CALL THIS FIRST in every session. Returns the site owner\'s instructions, the site setup (builder, plugins, SEO), the available skills and what you remembered about this site.', array(), array(), 'get_context', true, false, array( 'context' ) ),
+			'get-skill'        => array( 'Get skill', 'Read one skill playbook by id (ids are listed by get-context). Follow its steps for that kind of task.', array( 'id' => $str ), array( 'id' ), 'get_skill', true, false, array( 'context' ) ),
+			'save-skill'       => array( 'Save skill', 'Create or update a site skill: a short Markdown playbook for a recurring task. Built-in skills can\'t be changed.', array( 'id' => $str, 'name' => $str, 'description' => $str, 'body' => $str ), array( 'name', 'body' ), 'save_skill', false, false, array( 'skills' ) ),
+			'remember'         => array( 'Remember', 'Save a short fact about this site for future sessions (e.g. key "Fonts", value "Space Grotesk headings, Inter body"). Same key replaces the old value.', array( 'key' => $str, 'value' => $str ), array( 'key', 'value' ), 'remember', false, false, array( 'memory' ) ),
+			'forget'           => array( 'Forget', 'Remove a remembered fact by its id (from get-context).', array( 'id' => $str ), array( 'id' ), 'forget', false, false, array( 'memory' ) ),
+			'list-changes'     => array( 'List recent changes', 'Changes AI apps made recently (type, item, summary, undone). Undo is done by the site owner in wp-admin.', array( 'limit' => $int, 'type' => $str ), array(), 'list_changes', true, false, array( 'history' ) ),
 			'site-info'        => array( 'Site info', 'WordPress, PHP and server details, active theme, plugins, writable folders, enabled tools and staging-protection status.', array(), array(), 'site_info', true, false, array( 'site_info' ) ),
 			'list-plugins'     => array( 'List plugins', 'All installed plugins with version and active status.', array(), array(), 'list_plugins', true, false, array( 'list_plugins' ) ),
 			'install-plugin'   => array( 'Install plugin', 'Install (or update with overwrite=true) a plugin from wordpress.org by slug, or from an https zip URL. Optionally activate it.', array( 'slug' => $str, 'zip_url' => $str, 'activate' => $bool, 'overwrite' => $bool ), array(), 'install_plugin', false, false, array( 'install_wporg', 'install_zip' ) ),
@@ -132,7 +138,7 @@ class WPC_Abilities {
 				self::NS,
 				'mcp',
 				'WP Connection',
-				'Staging tools for building and migrating this site with an AI assistant.',
+				'Tools for building and editing this WordPress site. Call get-context first: it has the owner\'s instructions, the site setup, skills and memory. Every change is recorded and can be undone by the owner.',
 				WPC_VERSION,
 				array( \WP\MCP\Transport\HttpTransport::class ),
 				\WP\MCP\Infrastructure\ErrorHandling\ErrorLogMcpErrorHandler::class,
@@ -160,6 +166,9 @@ class WPC_Abilities {
 		}
 		if ( ! $readonly && WPC_Auth::is_readonly() ) {
 			return new WP_Error( 'wpc_readonly_token', 'This token is read-only.' );
+		}
+		if ( ! $readonly && WPC_Settings::get( 'read_mode' ) ) {
+			return new WP_Error( 'wpc_read_mode', 'Read Mode is on for this site, so only read tools work. The site owner can switch it off in WP Connection → Safety.' );
 		}
 		return true;
 	}
@@ -806,5 +815,49 @@ class WPC_Abilities {
 		$in2 = $in;
 		unset( $in2['fields'] );
 		return array( 'saved' => array_keys( $fields ) ) + self::do_get_seo( $in2 + array( 'plugin' => $plugin ) );
+	}
+
+	/* ------------------------------------------------------- context etc */
+
+	public static function do_get_context( $in ) {
+		$mem = array();
+		foreach ( WPC_Settings::get( 'memory_on' ) ? WPC_Context::memory() : array() as $id => $m ) {
+			$mem[] = array( 'id' => $id, 'key' => $m['key'], 'value' => $m['value'] );
+		}
+		$skills = array();
+		foreach ( WPC_Context::skills() as $id => $k ) {
+			if ( $k['on'] ) {
+				$skills[] = array( 'id' => $id, 'name' => $k['name'], 'description' => $k['description'] );
+			}
+		}
+		return array( 'briefing' => WPC_Context::briefing(), 'skills' => $skills, 'memory' => $mem, 'memory_on' => (bool) WPC_Settings::get( 'memory_on' ), 'read_mode' => (bool) WPC_Settings::get( 'read_mode' ) );
+	}
+
+	public static function do_get_skill( $in ) {
+		$all = WPC_Context::skills();
+		$k   = $all[ (string) $in['id'] ] ?? null;
+		if ( ! $k || ! $k['on'] ) {
+			return new WP_Error( 'wpc_not_found', 'Skill not found or switched off. Ids: ' . implode( ', ', array_keys( array_filter( $all, function ( $x ) { return $x['on']; } ) ) ) );
+		}
+		return array( 'id' => (string) $in['id'], 'name' => $k['name'], 'description' => $k['description'], 'body' => $k['body'] );
+	}
+
+	public static function do_save_skill( $in ) {
+		$id = WPC_Context::save_skill( (string) ( $in['id'] ?? '' ), (string) $in['name'], (string) ( $in['description'] ?? '' ), (string) $in['body'] );
+		return is_wp_error( $id ) ? $id : array( 'saved' => $id );
+	}
+
+	public static function do_remember( $in ) {
+		$id = WPC_Context::remember( (string) $in['key'], (string) $in['value'] );
+		return is_wp_error( $id ) ? $id : array( 'remembered' => $id );
+	}
+
+	public static function do_forget( $in ) {
+		return array( 'forgotten' => WPC_Context::forget( sanitize_title( (string) $in['id'] ) ) );
+	}
+
+	public static function do_list_changes( $in ) {
+		$rows = WPC_History::query( array( 'limit' => min( 100, (int) ( $in['limit'] ?? 30 ) ), 'type' => (string) ( $in['type'] ?? '' ) ) );
+		return array_map( function ( $r ) { return array( 'id' => (int) $r['id'], 'time_utc' => $r['created'], 'type' => $r['type'], 'item' => $r['item'], 'summary' => $r['summary'], 'undone' => (bool) $r['undone'] ); }, $rows );
 	}
 }

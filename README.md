@@ -33,6 +33,10 @@ Pick your app on the Welcome screen and WP Connection shows the exact steps and 
 - **Self-protection.** The AI can't deactivate WP Connection or the MCP Adapter, manage users, or change protected settings (site URL, admin email, roles, security keys and more).
 - **SEO tools** for Yoast SEO, Rank Math and All in One SEO: one set of fields (title, description, focus keyword, canonical, noindex, nofollow, social title/description/image) for posts, pages, categories and tags.
 - **Activity log** with filters, CSV export and restore.
+- **Context, skills and memory.** Site instructions, step-by-step skills (built-in and your own) and memory the AI keeps between sessions. AI apps read them first with `get-context`.
+- **Change history with undo.** Every AI change to posts, pages, fields, settings and terms is saved with its previous value. Undo one change or a whole session.
+- **Connection doctor.** Finds why an app can't connect (headers stripped by the host, caching, firewalls, permalinks) and writes a report for hosting support.
+- **Read Mode and emergency stop.** One switch makes every connection read-only; a private link switches all connections off, even if you can't log in.
 - **Updates.** GitHub builds update from this repository's releases (with a checksum check when GitHub provides one). WordPress.org builds update through WordPress.org.
 - **Clean removal.** Deactivate temporarily, or remove only this plugin's own tables and settings. Nothing else is touched.
 

@@ -51,8 +51,8 @@ class WPC_Deactivate {
 						<div class="wpc-dlg-warn" id="wpc-dlg-warn" hidden>
 							<strong>Only these WP Connection items will be permanently deleted:</strong>
 							<ul>
-								<li>Database tables <code><?php echo esc_html( $t['log'] ); ?></code> and <code><?php echo esc_html( $t['backups'] ); ?></code></li>
-								<li>Its settings: <code>wpc_settings</code>, <code>wpc_tokens</code>, <code>wpc_db_version</code></li>
+								<li>Database tables <?php echo implode( ', ', array_map( function ( $n ) { return '<code>' . esc_html( $n ) . '</code>'; }, array_values( $t ) ) ); // phpcs:ignore ?></li>
+								<li>Its settings: <code><?php echo implode( '</code>, <code>', array_map( 'esc_html', WPC_Install::OPTIONS ) ); // phpcs:ignore ?></code></li>
 								<li>Its temporary data (<code>wpc_</code> transients) and its daily cleanup task</li>
 							</ul>
 							<strong>Not touched:</strong>

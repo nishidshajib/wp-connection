@@ -11,7 +11,7 @@ class WPC_Log {
 		add_action( WPC_Install::CRON, array( __CLASS__, 'cleanup' ) );
 	}
 
-	private static function table() {
+	public static function table() {
 		return WPC_Install::tables()['log'];
 	}
 

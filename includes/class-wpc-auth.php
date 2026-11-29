@@ -34,6 +34,9 @@ class WPC_Auth {
 			return;
 		}
 		self::$fail = $reason;
+		if ( class_exists( 'WPC_Doctor' ) && WPC_Doctor::is_probe() ) {
+			return; // The connection doctor's own test request is not logged.
+		}
 		$key = 'wpc_authfail_' . md5( $reason . $who );
 		if ( ! get_transient( $key ) && class_exists( 'WPC_Log' ) ) {
 			set_transient( $key, 1, MINUTE_IN_SECONDS ); // At most one log line per reason per minute.

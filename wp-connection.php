@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       WP Connection
  * Description:       Connects a staging WordPress site to AI assistants (Claude, ChatGPT, Cursor, VS Code and any MCP client) through the WordPress MCP Adapter, with API-key or OAuth access, per-tool permissions, sandboxed file access, staging protection and an activity log. Refuses to run on blocked (production) domains.
- * Version:           1.2.1
+ * Version:           1.3.0
  * Requires at least: 6.9
  * Requires PHP:      8.0
  * Author:            Nishid Shajib
@@ -26,8 +26,8 @@ if ( class_exists( 'WPC_Settings', false ) || WPC_Migrate::old_active() ) {
 }
 WPC_Migrate::init( __FILE__, false );
 
-define( 'WPC_VERSION', '1.2.1' );
-define( 'WPC_DB_VERSION', '1' );
+define( 'WPC_VERSION', '1.3.0' );
+define( 'WPC_DB_VERSION', '2' );
 define( 'WPC_FILE', __FILE__ );
 define( 'WPC_DIR', __DIR__ );
 define( 'WPC_URL', plugin_dir_url( __FILE__ ) );
@@ -43,6 +43,9 @@ require_once WPC_DIR . '/includes/class-wpc-auth.php';
 require_once WPC_DIR . '/includes/class-wpc-log.php';
 require_once WPC_DIR . '/includes/class-wpc-files.php';
 require_once WPC_DIR . '/includes/class-wpc-seo.php';
+require_once WPC_DIR . '/includes/class-wpc-context.php';
+require_once WPC_DIR . '/includes/class-wpc-history.php';
+require_once WPC_DIR . '/includes/class-wpc-doctor.php';
 require_once WPC_DIR . '/includes/class-wpc-abilities.php';
 require_once WPC_DIR . '/includes/class-wpc-clients.php';
 require_once WPC_DIR . '/includes/class-wpc-dependency.php';
@@ -62,6 +65,8 @@ WPC_Auth::init();
 WPC_Log::init();
 WPC_Abilities::init();
 WPC_OAuth::init();
+WPC_History::init();
+WPC_Doctor::init();
 WPC_Dependency::init();
 if ( ! WPC_WPORG_BUILD ) {
 	WPC_Updater::init();

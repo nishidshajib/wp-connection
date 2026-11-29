@@ -13,7 +13,9 @@ class WPC_Admin {
 	const BOOLS = array(
 		'access' => array( 'oauth_on' ),
 		'files'  => array( 'theme_on', 'calc_on', 'mu_on', 'read_content', 'php_check', 'backups_on', 'keep_paths', 'skip_dupes' ),
-		'safety' => array( 'bind_domain', 'noindex_header', 'robots_block', 'lock_discourage', 'email_redirect' ),
+		'safety' => array( 'bind_domain', 'noindex_header', 'robots_block', 'lock_discourage', 'email_redirect', 'read_mode' ),
+		'context' => array( 'memory_on' ),
+		'history' => array(),
 		'log'    => array(),
 		'updates' => array(),
 	);
@@ -22,6 +24,8 @@ class WPC_Admin {
 		'files'  => array( 'theme_slug' => 'slug', 'calc_slug' => 'slug', 'mu_prefix' => 'slug', 'extra_roots' => 'lines', 'backups_keep' => 'int', 'max_mb' => 'int', 'fetch_hosts' => 'hosts' ),
 		'safety' => array( 'blocked_hosts' => 'hosts', 'test_email' => 'email' ),
 		'log'     => array( 'log_keep' => 'int' ),
+		'context' => array( 'site_instructions' => 'textarea' ),
+		'history' => array( 'history_days' => 'int' ),
 		'updates' => array( 'github_repo' => 'repo', 'update_channel' => 'key', 'github_token' => 'secret' ),
 	);
 
@@ -152,6 +156,50 @@ class WPC_Admin {
 					wp_update_plugins();
 				}
 				$msg = 'checked';
+				break;
+			case 'skill_toggle':
+				WPC_Context::set_skill_on( isset( $_POST['id'] ) ? sanitize_key( $_POST['id'] ) : '', ! empty( $_POST['on'] ) );
+				$msg = 'saved';
+				break;
+			case 'save_skill':
+				$r = WPC_Context::save_skill(
+					isset( $_POST['id'] ) ? sanitize_key( $_POST['id'] ) : '',
+					isset( $_POST['name'] ) ? sanitize_text_field( wp_unslash( $_POST['name'] ) ) : '',
+					isset( $_POST['description'] ) ? sanitize_text_field( wp_unslash( $_POST['description'] ) ) : '',
+					isset( $_POST['body'] ) ? wp_unslash( $_POST['body'] ) : '' // phpcs:ignore -- stored as plain text, escaped on output.
+				);
+				$msg = is_wp_error( $r ) ? 'skill_failed' : 'saved';
+				break;
+			case 'delete_skill':
+				WPC_Context::delete_skill( isset( $_POST['id'] ) ? sanitize_key( $_POST['id'] ) : '' );
+				$msg = 'saved';
+				break;
+			case 'forget':
+				WPC_Context::forget( isset( $_POST['id'] ) ? sanitize_title( wp_unslash( $_POST['id'] ) ) : '' );
+				$msg = 'saved';
+				break;
+			case 'clear_memory':
+				WPC_Context::clear_memory();
+				$msg = 'saved';
+				break;
+			case 'undo':
+				$r   = WPC_History::undo( isset( $_POST['id'] ) ? absint( $_POST['id'] ) : 0 );
+				$msg = is_wp_error( $r ) ? 'undo_failed' : 'undone';
+				if ( is_wp_error( $r ) ) {
+					set_transient( 'wpc_undo_error_' . get_current_user_id(), $r->get_error_message(), MINUTE_IN_SECONDS );
+				}
+				break;
+			case 'undo_session':
+				list( $done, $failed ) = WPC_History::undo_session( isset( $_POST['session'] ) ? sanitize_text_field( wp_unslash( $_POST['session'] ) ) : '' );
+				$msg = $failed ? 'undo_failed' : 'undone';
+				break;
+			case 'doctor':
+				WPC_Doctor::run();
+				$tab = 'doctor';
+				break;
+			case 'new_stop_key':
+				WPC_Settings::save( array( 'stop_key' => wp_generate_password( 32, false, false ) ) );
+				$msg = 'saved';
 				break;
 			case 'test':
 				$msg = self::test_connection() ? 'test_ok' : 'test_failed';
@@ -301,7 +349,7 @@ class WPC_Admin {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			return;
 		}
-		$tabs = array( 'overview' => 'Overview', 'access' => 'Access & tokens', 'tools' => 'Tools & permissions', 'files' => 'Files & network', 'safety' => 'Safety', 'log' => 'Activity log', 'updates' => 'Updates', 'setup' => 'Setup guide' );
+		$tabs = array( 'overview' => 'Overview', 'access' => 'Access & tokens', 'tools' => 'Tools & permissions', 'context' => 'Context & skills', 'history' => 'Change history', 'files' => 'Files & network', 'safety' => 'Safety', 'doctor' => 'Connection doctor', 'log' => 'Activity log', 'updates' => 'Updates', 'setup' => 'Setup guide' );
 		$req  = isset( $_GET['tab'] ) ? sanitize_key( $_GET['tab'] ) : ''; // phpcs:ignore
 		$tab  = isset( $tabs[ $req ] ) ? $req : 'overview';
 		if ( 'welcome' === $req || ( '' === $req && ! WPC_Settings::get( 'client' ) && ! WPC_Guard::is_blocked() ) ) {
@@ -317,6 +365,9 @@ class WPC_Admin {
 			'test_failed'    => array( 'error', 'Connection test failed. Check that the MCP Adapter is active.' ),
 			'reset'          => array( 'success', 'All WP Connection data was removed and default settings restored.' ),
 			'checked'        => array( 'success', 'Checked for updates.' ),
+			'undone'         => array( 'success', 'Change undone.' ),
+			'undo_failed'    => array( 'error', 'Undo failed: ' . (string) get_transient( 'wpc_undo_error_' . get_current_user_id() ) ),
+			'skill_failed'   => array( 'error', 'The skill was not saved: it needs a name and steps (and built-in skills can’t be changed).' ),
 		);
 		$m = isset( $_GET['wpc_msg'] ) ? sanitize_key( $_GET['wpc_msg'] ) : ''; // phpcs:ignore
 		?>
@@ -341,6 +392,9 @@ class WPC_Admin {
 					?>
 				</div>
 			</div>
+			<?php if ( WPC_Settings::get( 'read_mode' ) ) : ?>
+				<div class="notice notice-info inline"><p><strong>Read Mode is on.</strong> AI apps can only read this site. <a href="<?php echo esc_url( self::url( 'safety' ) ); ?>">Change in Safety</a></p></div>
+			<?php endif; ?>
 			<?php if ( isset( $msgs[ $m ] ) ) : ?>
 				<div class="notice notice-<?php echo esc_attr( $msgs[ $m ][0] ); ?> is-dismissible"><p><?php echo esc_html( $msgs[ $m ][1] ); ?></p></div>
 			<?php endif; ?>
@@ -581,6 +635,11 @@ class WPC_Admin {
 		self::form_open( 'safety', 'save' );
 		?>
 		<section class="wpc-card">
+			<h2>Mode</h2>
+			<?php ob_start(); self::sw( 'read_mode', $s['read_mode'], 'Read Mode' ); self::row( 'Read Mode', 'Removes every write tool for all AI apps at once. Good for audits, or while a client reviews the site.', ob_get_clean() ); ?>
+			<?php self::row( 'Emergency stop link', 'Open this link (bookmark it, keep it private) to switch off every AI connection instantly, even if wp-admin is broken.', '<code class="wpc-code" id="wpc-stop">' . esc_html( WPC_Doctor::stop_url() ) . '</code> <button type="button" class="button" onclick="navigator.clipboard.writeText(document.getElementById(\'wpc-stop\').textContent);this.textContent=\'Copied\'">Copy</button>' ); ?>
+		</section>
+		<section class="wpc-card">
 			<h2>Production guard</h2>
 			<span class="wpc-muted">On these domains every tool is disabled and tokens stop working, even if the plugin is copied there by mistake. One per line.</span>
 			<textarea name="blocked_hosts" rows="3" cols="40" aria-label="Blocked domains" placeholder="example.com&#10;www.example.com"><?php echo esc_textarea( $s['blocked_hosts'] ); ?></textarea>
@@ -598,6 +657,7 @@ class WPC_Admin {
 		</section>
 		<p><button class="button button-primary">Save changes</button></p>
 		</form>
+		<?php self::form_open( 'safety', 'new_stop_key', 'wpc-inline' ); ?><button class="button" onclick="return confirm('Make a new emergency-stop link? The old link stops working.')">New emergency-stop link</button></form>
 		<section class="wpc-card">
 			<h2>Protected settings</h2>
 			<span class="wpc-muted">The AI can read these but never change them.</span>
@@ -655,6 +715,171 @@ class WPC_Admin {
 			<?php self::form_open( 'log', 'save' ); ?>
 				<?php self::row( 'Keep the last', 'Older entries are removed daily.', '<input type="number" min="100" name="log_keep" value="' . (int) $s['log_keep'] . '" class="small-text" aria-label="Entries to keep"> <span class="wpc-muted">entries</span> <button class="button">Save</button>' ); ?>
 			</form>
+		</section>
+		<?php
+	}
+
+	private static function tab_context( $s ) {
+		$edit = isset( $_GET['skill'] ) ? sanitize_key( $_GET['skill'] ) : ''; // phpcs:ignore
+		$skills = WPC_Context::skills();
+		?>
+		<?php self::form_open( 'context', 'save' ); ?>
+		<section class="wpc-card">
+			<h2>Site instructions</h2>
+			<span class="wpc-muted">Every AI app reads these at the start of a session, before it changes anything. Use them for house rules: tone, naming, what never to touch.</span>
+			<textarea name="site_instructions" rows="7" class="large-text" aria-label="Site instructions" placeholder="Write in Australian English. Page titles follow “[Service] [Suburb] | Brand”. Never edit the booking form."><?php echo esc_textarea( $s['site_instructions'] ); ?></textarea>
+			<?php ob_start(); self::sw( 'memory_on', $s['memory_on'], 'Memory' ); self::row( 'Remember between sessions', 'The AI saves what it learns about this site (builder, fonts, templates, conventions) so the next session doesn’t rediscover it. Every item is listed below.', ob_get_clean() ); ?>
+			<p><button class="button button-primary">Save</button></p>
+		</section>
+		</form>
+		<section class="wpc-card">
+			<h2>What the AI sees first</h2>
+			<span class="wpc-muted">Sent by the <code>get-context</code> tool. Built from your instructions, the site’s setup, the skills that are on and the memory.</span>
+			<pre class="wpc-code wpc-pre" style="max-height:320px;overflow:auto"><?php echo esc_html( WPC_Context::briefing() ); ?></pre>
+		</section>
+		<section class="wpc-card">
+			<div class="wpc-head"><h2>Skills</h2><a class="button" href="<?php echo esc_url( self::url( 'context', array( 'skill' => 'new' ) ) . '#wpc-skill' ); ?>">New skill</a></div>
+			<span class="wpc-muted">Step-by-step playbooks the AI follows for a kind of task. Built-in skills come with the plugin; site skills are yours (the AI can also save them with <code>save-skill</code>).</span>
+			<div class="wpc-scroll"><table class="wpc-table widefat">
+				<thead><tr><th>Skill</th><th>When the AI uses it</th><th>Source</th><th>On</th><th></th></tr></thead>
+				<tbody>
+				<?php foreach ( $skills as $id => $k ) : ?>
+					<tr>
+						<td><strong><?php echo esc_html( $k['name'] ); ?></strong><br><code><?php echo esc_html( $id ); ?></code></td>
+						<td class="wpc-muted"><?php echo esc_html( $k['description'] ); ?></td>
+						<td><?php echo self::tag( 'builtin' === $k['source'] ? 'Built-in' : 'Site', 'builtin' === $k['source'] ? 'ok' : 'info' ); // phpcs:ignore ?></td>
+						<td><?php self::form_open( 'context', 'skill_toggle', 'wpc-inline' ); ?><input type="hidden" name="id" value="<?php echo esc_attr( $id ); ?>"><input type="hidden" name="on" value="<?php echo $k['on'] ? '' : '1'; ?>"><button class="button button-small"><?php echo $k['on'] ? 'Switch off' : 'Switch on'; ?></button></form></td>
+						<td><a href="<?php echo esc_url( self::url( 'context', array( 'skill' => $id ) ) . '#wpc-skill' ); ?>"><?php echo 'builtin' === $k['source'] ? 'View' : 'Edit'; ?></a></td>
+					</tr>
+				<?php endforeach; ?>
+				</tbody>
+			</table></div>
+		</section>
+		<?php if ( $edit ) : $k = $skills[ $edit ] ?? array( 'name' => '', 'description' => '', 'body' => '', 'source' => 'site' ); $ro = 'builtin' === $k['source']; ?>
+		<section class="wpc-card" id="wpc-skill">
+			<h2><?php echo $ro ? 'Built-in skill: ' . esc_html( $k['name'] ) : ( 'new' === $edit ? 'New skill' : 'Edit skill' ); ?></h2>
+			<?php if ( $ro ) : ?>
+				<pre class="wpc-code wpc-pre"><?php echo esc_html( $k['body'] ); ?></pre>
+				<span class="wpc-muted">Built-in skills can’t be edited. To change one, copy the steps into a new skill and switch the built-in one off.</span>
+			<?php else : ?>
+				<?php self::form_open( 'context', 'save_skill' ); ?>
+					<input type="hidden" name="id" value="<?php echo 'new' === $edit ? '' : esc_attr( $edit ); ?>">
+					<div class="wpc-fields">
+						<label><strong>Name</strong><input type="text" name="name" value="<?php echo esc_attr( $k['name'] ); ?>" required></label>
+						<label><strong>When to use it</strong><input type="text" name="description" value="<?php echo esc_attr( $k['description'] ); ?>" placeholder="e.g. Creating suburb landing pages"></label>
+					</div>
+					<label class="wpc-stack"><strong>Steps (Markdown)</strong><textarea name="body" rows="12" class="large-text code" required placeholder="1. Duplicate the master page…&#10;2. …"><?php echo esc_textarea( $k['body'] ); ?></textarea></label>
+					<p><button class="button button-primary">Save skill</button></p>
+				</form>
+				<?php if ( 'new' !== $edit ) : ?>
+					<?php self::form_open( 'context', 'delete_skill', 'wpc-inline' ); ?><input type="hidden" name="id" value="<?php echo esc_attr( $edit ); ?>"><button class="button wpc-danger" onclick="return confirm('Delete this skill?')">Delete skill</button></form>
+				<?php endif; ?>
+			<?php endif; ?>
+		</section>
+		<?php endif; ?>
+		<section class="wpc-card">
+			<div class="wpc-head"><h2>Memory</h2><?php if ( WPC_Context::memory() ) : ?><?php self::form_open( 'context', 'clear_memory', 'wpc-inline' ); ?><button class="button wpc-danger" onclick="return confirm('Forget everything the AI remembered about this site?')">Clear all memory</button></form><?php endif; ?></div>
+			<?php if ( ! $s['memory_on'] ) : ?><span class="wpc-muted">Memory is off, so nothing new is saved and the AI doesn’t see these items.</span><?php endif; ?>
+			<?php $mem = WPC_Context::memory(); if ( ! $mem ) { echo '<span class="wpc-muted">Nothing remembered yet. The AI adds items with the <code>remember</code> tool.</span>'; } ?>
+			<?php foreach ( $mem as $id => $mm ) : ?>
+				<?php ob_start(); self::form_open( 'context', 'forget', 'wpc-inline' ); echo '<input type="hidden" name="id" value="' . esc_attr( $id ) . '"><button class="button">Forget</button></form>'; $btn = ob_get_clean(); ?>
+				<?php self::row( $mm['key'], $mm['value'] . ' · ' . wp_date( 'Y-m-d', $mm['updated'] ), $btn ); ?>
+			<?php endforeach; ?>
+		</section>
+		<?php
+	}
+
+	private static function tab_history( $s ) {
+		$type = isset( $_GET['type'] ) ? sanitize_key( $_GET['type'] ) : ''; // phpcs:ignore
+		$rows = WPC_History::query( array( 'type' => $type, 'limit' => 300 ) );
+		$labels = array( 'post' => 'Page/post', 'postmeta' => 'Field', 'termmeta' => 'Term field', 'option' => 'Setting', 'term' => 'Term' );
+		$sessions = array();
+		foreach ( $rows as $r ) {
+			$sessions[ $r['session'] ] = ( $sessions[ $r['session'] ] ?? 0 ) + ( $r['undone'] ? 0 : 1 );
+		}
+		?>
+		<section class="wpc-card">
+			<div class="wpc-head">
+				<h2>Change history</h2>
+				<form method="get" class="wpc-inline">
+					<input type="hidden" name="page" value="<?php echo esc_attr( self::SLUG ); ?>"><input type="hidden" name="tab" value="history">
+					<select name="type" aria-label="Filter by type"><option value="">Everything</option><?php foreach ( $labels as $k => $l ) { printf( '<option value="%s" %s>%s</option>', esc_attr( $k ), selected( $type, $k, false ), esc_html( $l ) ); } ?></select>
+					<button class="button">Filter</button>
+				</form>
+			</div>
+			<span class="wpc-muted">Every change an AI app makes to pages, posts, fields (including page builder and SEO data), settings and terms is saved with its previous value. Changes people make in wp-admin aren’t listed. Files are restored from the Activity log.</span>
+			<div class="wpc-scroll"><table class="wpc-table widefat striped">
+				<thead><tr><th>Time</th><th>App</th><th>Type</th><th>Item</th><th>Change</th><th></th></tr></thead>
+				<tbody>
+				<?php
+				if ( ! $rows ) {
+					echo '<tr><td colspan="6" class="wpc-muted">No changes recorded yet.</td></tr>';
+				}
+				$shown_session = array();
+				foreach ( $rows as $r ) {
+					echo '<tr><td>' . esc_html( get_date_from_gmt( $r['created'], 'Y-m-d H:i' ) ) . '</td><td>' . esc_html( $r['token'] ) . '</td><td>' . self::tag( $labels[ $r['type'] ] ?? $r['type'], 'info' ) . '</td><td>' . esc_html( $r['item'] ) . '</td><td class="wpc-muted">' . esc_html( $r['summary'] ) . '</td><td style="white-space:nowrap">'; // phpcs:ignore
+					if ( $r['undone'] ) {
+						echo self::tag( 'Undone', 'ok' ); // phpcs:ignore
+					} elseif ( $r['too_big'] ) {
+						echo '<span class="wpc-muted">Too large to undo</span>';
+					} else {
+						self::form_open( 'history', 'undo', 'wpc-inline' );
+						echo '<input type="hidden" name="id" value="' . (int) $r['id'] . '"><button class="button button-small">Undo</button></form>';
+					}
+					if ( ! isset( $shown_session[ $r['session'] ] ) && ( $sessions[ $r['session'] ] ?? 0 ) > 1 ) {
+						$shown_session[ $r['session'] ] = true;
+						echo ' ';
+						self::form_open( 'history', 'undo_session', 'wpc-inline' );
+						echo '<input type="hidden" name="session" value="' . esc_attr( $r['session'] ) . '"><button class="button button-small" onclick="return confirm(\'Undo all ' . (int) $sessions[ $r['session'] ] . ' changes from this session?\')">Undo session (' . (int) $sessions[ $r['session'] ] . ')</button></form>';
+					}
+					echo '</td></tr>';
+				}
+				?>
+				</tbody>
+			</table></div>
+			<?php self::form_open( 'history', 'save' ); ?>
+				<?php self::row( 'Keep history for', 'Older changes are removed daily.', '<input type="number" min="1" max="365" name="history_days" value="' . (int) $s['history_days'] . '" class="small-text" aria-label="Days to keep"> <span class="wpc-muted">days</span> <button class="button">Save</button>' ); ?>
+			</form>
+		</section>
+		<?php
+	}
+
+	private static function tab_doctor( $s ) {
+		$last = WPC_Doctor::last();
+		$map  = array( 'ok' => array( 'Passed', 'ok' ), 'warn' => array( 'Warning', 'warn' ), 'bad' => array( 'Problem', 'bad' ), 'info' => array( 'Note', 'info' ) );
+		?>
+		<section class="wpc-card">
+			<div class="wpc-head">
+				<div class="wpc-stack"><h2>Connection doctor</h2><span class="wpc-muted">Finds out why an AI app can’t connect: server setup, headers, caching, speed and what real AI requests did.</span></div>
+				<?php self::form_open( 'doctor', 'doctor', 'wpc-inline' ); ?><button class="button button-primary"><?php echo $last ? 'Run again' : 'Run checks'; ?></button></form>
+			</div>
+			<?php if ( ! $last ) : ?>
+				<span class="wpc-muted">Not run yet.</span>
+			<?php else : ?>
+				<span class="wpc-muted">Last run: <?php echo esc_html( wp_date( 'Y-m-d H:i', $last['time'] ) ); ?></span>
+				<?php foreach ( $last['checks'] as $c ) { self::row( $c['name'], $c['detail'], self::tag( $map[ $c['status'] ][0], $map[ $c['status'] ][1] ) . ' <span>' . esc_html( $c['result'] ) . '</span>' ); } ?>
+				<label class="wpc-stack"><strong>Report for your hosting support</strong>
+					<textarea readonly rows="10" class="large-text code" id="wpc-report" onclick="this.select()"><?php echo esc_textarea( WPC_Doctor::report( $last['checks'] ) ); ?></textarea>
+				</label>
+				<p><button type="button" class="button" onclick="navigator.clipboard.writeText(document.getElementById('wpc-report').value);this.textContent='Copied'">Copy report</button></p>
+			<?php endif; ?>
+		</section>
+		<section class="wpc-card">
+			<h2>Recent refused connections</h2>
+			<div class="wpc-scroll"><table class="wpc-table widefat">
+				<thead><tr><th>Time</th><th>From / token</th><th>Reason</th></tr></thead>
+				<tbody>
+				<?php
+				$ref = WPC_Log::query( array( 'tool' => 'auth-refused', 'limit' => 20 ) );
+				if ( ! $ref ) {
+					echo '<tr><td colspan="3" class="wpc-muted">None. If an AI app reports that it “couldn’t reach” the site and nothing appears here, the request never got to WordPress: a firewall is blocking it.</td></tr>';
+				}
+				foreach ( $ref as $r ) {
+					echo '<tr><td>' . esc_html( get_date_from_gmt( $r['created'], 'Y-m-d H:i' ) ) . '</td><td>' . esc_html( $r['target'] ) . '</td><td>' . esc_html( $r['message'] ) . '</td></tr>';
+				}
+				?>
+				</tbody>
+			</table></div>
 		</section>
 		<?php
 	}

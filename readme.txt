@@ -4,7 +4,7 @@ Tags: mcp, ai, staging, connector, abilities
 Requires at least: 6.9
 Tested up to: 6.9
 Requires PHP: 8.0
-Stable tag: 1.2.1
+Stable tag: 1.3.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -52,6 +52,14 @@ Transients: wpc_*
 Deactivate → choose "Deactivate temporarily" (keeps everything) or "Deactivate and delete this plugin's tables" (removes only the items above). Deleting the plugin also removes only the items above. Nothing belonging to other plugins or WordPress core is touched.
 
 == Changelog ==
+
+= 1.3.0 =
+* Context, skills and memory: site instructions, built-in and site skills, and memory the AI keeps between sessions. AI apps read it all with the new `get-context` tool first (new tab: Context & skills).
+* Change history with undo: every AI change to posts, pages, fields (including page builder and SEO data), settings and terms is saved with its previous value. Undo one change or a whole session (new tab: Change history).
+* Connection doctor: checks HTTPS, permalinks, the MCP route, headers that hosts strip, caching and response time, and writes a report for your hosting support (new tab: Connection doctor).
+* Read Mode: one switch makes every connection read-only.
+* Emergency-stop link: a private URL that switches off all AI connections at once, even if you can't log in.
+* New tools: get-context, get-skill, save-skill, remember, forget, list-changes.
 
 = 1.2.1 =
 * Refused connections now say why (no key sent, unknown token, expired, wrong domain, IP not allowed…) in the app's error, the activity log and on the Overview tab.
