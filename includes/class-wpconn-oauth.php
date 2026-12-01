@@ -5,9 +5,9 @@
  * Off by default (Access tab → Sign-in methods). Implements what MCP clients use:
  * - Protected resource metadata   /.well-known/oauth-protected-resource
  * - Authorization server metadata /.well-known/oauth-authorization-server
- * - Dynamic client registration   POST /wp-json/wpc-oauth/v1/register
- * - Authorization (consent page)  /wpc-oauth/authorize  (or /?wpc_oauth=authorize)
- * - Token endpoint (PKCE S256)    POST /wp-json/wpc-oauth/v1/token
+ * - Dynamic client registration   POST /wp-json/wpconn-oauth/v1/register
+ * - Authorization (consent page)  /wpconn-oauth/authorize  (or /?wpconn_oauth=authorize)
+ * - Token endpoint (PKCE S256)    POST /wp-json/wpconn-oauth/v1/token
  *
  * Public clients only (no client secret), PKCE required, codes are single-use and
  * expire after 10 minutes. Redirect URIs must be on an allowed host or loopback.
@@ -17,10 +17,10 @@
 
 defined( 'ABSPATH' ) || exit;
 
-class WPC_OAuth {
+class WPConn_OAuth {
 
-	const CLIENTS = 'wpc_oauth_clients';
-	const NS      = 'wpc-oauth/v1';
+	const CLIENTS = 'wpconn_oauth_clients';
+	const NS      = 'wpconn-oauth/v1';
 
 	public static function init() {
 		add_action( 'parse_request', array( __CLASS__, 'front_routes' ), 0 );
@@ -29,7 +29,7 @@ class WPC_OAuth {
 	}
 
 	public static function enabled() {
-		return WPC_Settings::get( 'oauth_on' ) && WPC_Settings::get( 'enabled' ) && ! WPC_Guard::is_blocked();
+		return WPConn_Settings::get( 'oauth_on' ) && WPConn_Settings::get( 'enabled' ) && ! WPConn_Guard::is_blocked();
 	}
 
 	/* -------------------------------------------------------------- URLs */
@@ -39,11 +39,11 @@ class WPC_OAuth {
 	}
 
 	public static function resource() {
-		return rest_url( WPC_Auth::route_namespace() . '/mcp' );
+		return rest_url( WPConn_Auth::route_namespace() . '/mcp' );
 	}
 
 	public static function authorize_url() {
-		return get_option( 'permalink_structure' ) ? home_url( '/wpc-oauth/authorize' ) : add_query_arg( 'wpc_oauth', 'authorize', home_url( '/' ) );
+		return get_option( 'permalink_structure' ) ? home_url( '/wpconn-oauth/authorize' ) : add_query_arg( 'wpconn_oauth', 'authorize', home_url( '/' ) );
 	}
 
 	public static function resource_metadata_url() {
@@ -73,7 +73,7 @@ class WPC_OAuth {
 		if ( in_array( $host, array( 'localhost', '127.0.0.1', '::1' ), true ) ) {
 			return in_array( $p['scheme'], array( 'http', 'https' ), true );
 		}
-		return 'https' === $p['scheme'] && in_array( $host, WPC_Settings::lines( 'oauth_redirect_hosts' ), true );
+		return 'https' === $p['scheme'] && in_array( $host, WPConn_Settings::lines( 'oauth_redirect_hosts' ), true );
 	}
 
 	/* ----------------------------------------------------- front endpoints */
@@ -95,8 +95,8 @@ class WPC_OAuth {
 		if ( 0 === strpos( $rel, '/.well-known/oauth-authorization-server' ) || 0 === strpos( $rel, '/.well-known/openid-configuration' ) ) {
 			self::json( self::enabled() ? self::server_metadata() : array( 'error' => 'not_found' ), self::enabled() ? 200 : 404 );
 		}
-		$q = isset( $_GET['wpc_oauth'] ) ? sanitize_key( $_GET['wpc_oauth'] ) : ''; // phpcs:ignore
-		if ( '/wpc-oauth/authorize' === untrailingslashit( $rel ) || 'authorize' === $q ) {
+		$q = isset( $_GET['wpconn_oauth'] ) ? sanitize_key( wp_unslash( $_GET['wpconn_oauth'] ) ) : ''; // phpcs:ignore
+		if ( '/wpconn-oauth/authorize' === untrailingslashit( $rel ) || 'authorize' === $q ) {
 			self::authorize();
 		}
 	}
@@ -166,19 +166,19 @@ class WPC_OAuth {
 			self::page( 'Administrator needed', '<p>Only an administrator can connect an AI app. Log in with an administrator account.</p>' );
 		}
 
-		$nonce_action = 'wpc_oauth_consent_' . $p['client_id'];
+		$nonce_action = 'wpconn_oauth_consent_' . $p['client_id'];
 		if ( 'POST' === ( $_SERVER['REQUEST_METHOD'] ?? '' ) ) { // phpcs:ignore
 			check_admin_referer( $nonce_action );
 			if ( empty( $_POST['approve'] ) ) {
-				WPC_Log::add( 'oauth-denied', $client['name'], false, 'Sign-in denied in the browser', null, true );
+				WPConn_Log::add( 'oauth-denied', $client['name'], false, 'Sign-in denied in the browser', null, true );
 				self::back( $p, array( 'error' => 'access_denied' ) );
 			}
-			$preset = isset( $_POST['preset'] ) && 'readonly' === $_POST['preset'] ? 'readonly' : 'build';
-			$days   = isset( $_POST['days'] ) ? absint( $_POST['days'] ) : 30;
+			$preset = isset( $_POST['preset'] ) && 'readonly' === sanitize_key( wp_unslash( $_POST['preset'] ) ) ? 'readonly' : 'build';
+			$days   = isset( $_POST['days'] ) ? absint( wp_unslash( $_POST['days'] ) ) : 30;
 			$days   = in_array( $days, array( 0, 7, 30, 90 ), true ) ? $days : 30;
 			$code   = bin2hex( random_bytes( 32 ) );
 			set_transient(
-				'wpc_oac_' . hash( 'sha256', $code ),
+				'wpconn_oac_' . hash( 'sha256', $code ),
 				array(
 					'client_id' => $p['client_id'],
 					'redirect'  => $p['redirect_uri'],
@@ -189,7 +189,7 @@ class WPC_OAuth {
 				),
 				10 * MINUTE_IN_SECONDS
 			);
-			WPC_Log::add( 'oauth-approved', $client['name'], true, 'Sign-in approved in the browser', null, true );
+			WPConn_Log::add( 'oauth-approved', $client['name'], true, 'Sign-in approved in the browser', null, true );
 			self::back( $p, array( 'code' => $code ) );
 		}
 
@@ -231,19 +231,8 @@ class WPC_OAuth {
 		header( 'Content-Type: text/html; charset=utf-8' );
 		?>
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title><?php echo esc_html( $title ); ?> · WP Connection</title>
-<style>
-body{margin:0;background:#f0f0f1;font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:#1d2327}
-main{max-width:460px;margin:8vh auto;background:#fff;border:1px solid #c3c4c7;border-radius:8px;padding:28px 32px;box-sizing:border-box}
-h1{margin:0 0 12px;font-size:20px}.muted{color:#50575e;font-size:13px}
-form{display:flex;flex-direction:column;gap:14px;margin:18px 0}
-label{display:flex;flex-direction:column;gap:4px;font-weight:600;font-size:13px}
-select{font:inherit;min-height:40px;padding:0 8px;border:1px solid #8c8f94;border-radius:4px}
-.btns{display:flex;gap:10px}
-button{font:inherit;min-height:44px;padding:0 20px;border-radius:4px;border:1px solid #3E00C7;background:#fff;color:#3E00C7;cursor:pointer}
-button.primary{background:#3E00C7;color:#fff}
-button:focus-visible,select:focus-visible{outline:2px solid #3E00C7;outline-offset:2px}
-.brand{font-weight:700;color:#3E00C7;font-size:13px;letter-spacing:.02em;margin-bottom:8px}
-</style></head><body><main><div class="brand">WP Connection</div><h1><?php echo esc_html( $title ); ?></h1><?php echo $body; // phpcs:ignore -- built from escaped parts above. ?></main></body></html>
+<?php wp_register_style( 'wpconn-oauth', WPCONN_URL . 'assets/oauth.css', array(), WPCONN_VERSION ); wp_print_styles( 'wpconn-oauth' ); ?>
+</head><body><main><div class="brand">WP Connection</div><h1><?php echo esc_html( $title ); ?></h1><?php echo $body; // phpcs:ignore -- built from escaped parts above. ?></main></body></html>
 		<?php
 		exit;
 	}
@@ -267,7 +256,7 @@ button:focus-visible,select:focus-visible{outline:2px solid #3E00C7;outline-offs
 			return self::oauth_error( 'access_denied', 'OAuth sign-in is switched off.', 403 );
 		}
 		$ip  = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
-		$key = 'wpc_oareg_' . md5( $ip . gmdate( 'YmdH' ) );
+		$key = 'wpconn_oareg_' . md5( $ip . gmdate( 'YmdH' ) );
 		$n   = (int) get_transient( $key );
 		if ( $n >= 20 ) {
 			return self::oauth_error( 'slow_down', 'Too many registrations. Try again later.', 429 );
@@ -282,7 +271,7 @@ button:focus-visible,select:focus-visible{outline:2px solid #3E00C7;outline-offs
 		foreach ( $uris as $u ) {
 			if ( strlen( $u ) > 500 || ! self::redirect_ok( $u ) ) {
 				$h = wp_parse_url( $u, PHP_URL_HOST );
-				WPC_Log::add( 'oauth-register', (string) $h, false, 'Redirect host not allowed' );
+				WPConn_Log::add( 'oauth-register', (string) $h, false, 'Redirect host not allowed' );
 				return self::oauth_error( 'invalid_redirect_uri', 'Redirect host "' . $h . '" is not allowed. An administrator can add it on Tools → WP Connection → Access → Allowed redirect hosts.' );
 			}
 		}
@@ -292,10 +281,10 @@ button:focus-visible,select:focus-visible{outline:2px solid #3E00C7;outline-offs
 		}
 		$name = sanitize_text_field( (string) ( $body['client_name'] ?? '' ) );
 		$name = $name ? mb_substr( $name, 0, 80 ) : (string) wp_parse_url( $uris[0], PHP_URL_HOST );
-		$id   = 'wpc_' . bin2hex( random_bytes( 12 ) );
+		$id   = 'wpconn_' . bin2hex( random_bytes( 12 ) );
 		$clients[ $id ] = array( 'name' => $name, 'redirect_uris' => $uris, 'created' => time() );
 		update_option( self::CLIENTS, $clients, false );
-		WPC_Log::add( 'oauth-register', $name, true, 'App registered for OAuth sign-in' );
+		WPConn_Log::add( 'oauth-register', $name, true, 'App registered for OAuth sign-in' );
 
 		$r = new WP_REST_Response(
 			array(
@@ -322,7 +311,7 @@ button:focus-visible,select:focus-visible{outline:2px solid #3E00C7;outline-offs
 			return self::oauth_error( 'unsupported_grant_type', 'Only authorization_code is supported.' );
 		}
 		$code = (string) $req->get_param( 'code' );
-		$key  = 'wpc_oac_' . hash( 'sha256', $code );
+		$key  = 'wpconn_oac_' . hash( 'sha256', $code );
 		$data = '' !== $code ? get_transient( $key ) : false;
 		delete_transient( $key ); // Single use, even when the checks below fail.
 		if ( ! is_array( $data ) ) {
@@ -340,8 +329,8 @@ button:focus-visible,select:focus-visible{outline:2px solid #3E00C7;outline-offs
 			return self::oauth_error( 'invalid_grant', 'The app or the approving user is no longer allowed.' );
 		}
 		$name  = $clients[ $data['client_id'] ]['name'] . ' (OAuth)';
-		$token = WPC_Auth::create( $name, (int) $data['user_id'], (int) $data['days'], $data['preset'], $data['client_id'] );
-		WPC_Log::add( 'token-created', $name, true, 'Token issued through OAuth sign-in', null, true );
+		$token = WPConn_Auth::create( $name, (int) $data['user_id'], (int) $data['days'], $data['preset'], $data['client_id'] );
+		WPConn_Log::add( 'token-created', $name, true, 'Token issued through OAuth sign-in', null, true );
 		$out = array( 'access_token' => $token, 'token_type' => 'Bearer', 'scope' => 'mcp' );
 		if ( $data['days'] > 0 ) {
 			$out['expires_in'] = (int) $data['days'] * DAY_IN_SECONDS;
@@ -354,7 +343,7 @@ button:focus-visible,select:focus-visible{outline:2px solid #3E00C7;outline-offs
 
 	/** Tell MCP clients where to sign in when they call without a valid token. */
 	public static function challenge( $response, $server, $request ) {
-		if ( ! self::enabled() || ! WPC_Auth::is_mcp_request() || WPC_Auth::is_token_request() || ! $response instanceof WP_HTTP_Response ) {
+		if ( ! self::enabled() || ! WPConn_Auth::is_mcp_request() || WPConn_Auth::is_token_request() || ! $response instanceof WP_HTTP_Response ) {
 			return $response;
 		}
 		if ( in_array( (int) $response->get_status(), array( 401, 403 ), true ) ) {

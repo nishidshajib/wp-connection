@@ -1,9 +1,9 @@
 ( function () {
 	'use strict';
 	function boot() {
-	var cfg = window.wpcDeactivate || {};
+	var cfg = window.wpconnDeactivate || {};
 	var row = document.querySelector( 'tr[data-plugin="' + cfg.basename + '"]' );
-	var dlg = document.getElementById( 'wpc-dlg' );
+	var dlg = document.getElementById( 'wpconn-dlg' );
 	if ( ! row || ! dlg ) {
 		return;
 	}
@@ -11,10 +11,10 @@
 	if ( ! link ) {
 		return;
 	}
-	var temp = document.getElementById( 'wpc-dlg-temp' );
-	var full = document.getElementById( 'wpc-dlg-full' );
-	var warn = document.getElementById( 'wpc-dlg-warn' );
-	var confirmBox = document.getElementById( 'wpc-dlg-confirm' );
+	var temp = document.getElementById( 'wpconn-dlg-temp' );
+	var full = document.getElementById( 'wpconn-dlg-full' );
+	var warn = document.getElementById( 'wpconn-dlg-warn' );
+	var confirmBox = document.getElementById( 'wpconn-dlg-confirm' );
 	var radios = dlg.querySelectorAll( 'input[name="mode"]' );
 	var lastFocus = null;
 
@@ -27,7 +27,7 @@
 		full.hidden = ! isFull;
 		temp.hidden = isFull;
 		full.disabled = ! confirmBox.checked;
-		dlg.querySelectorAll( '.wpc-opt' ).forEach( function ( o ) {
+		dlg.querySelectorAll( '.wpconn-opt' ).forEach( function ( o ) {
 			o.classList.toggle( 'is-on', o.querySelector( 'input' ).checked );
 		} );
 	}
@@ -52,7 +52,7 @@
 		r.addEventListener( 'change', sync );
 	} );
 	confirmBox.addEventListener( 'change', sync );
-	dlg.querySelectorAll( '[data-wpc-close]' ).forEach( function ( b ) {
+	dlg.querySelectorAll( '[data-wpconn-close]' ).forEach( function ( b ) {
 		b.addEventListener( 'click', close );
 	} );
 	dlg.addEventListener( 'click', function ( e ) {

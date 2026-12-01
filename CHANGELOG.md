@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.1
+- Prepared for the WordPress.org directory: the WordPress.org version reads files but never writes, deletes or restores them, and installs plugins from WordPress.org only. The GitHub version keeps file writing for developers.
+- Longer, unique code prefix (wpconn_). Settings, tokens, logs and history move over automatically on update; connected AI apps keep working and old emergency-stop links still work.
+- The MCP Adapter is now installed from WordPress.org only.
+- Admin scripts and styles are loaded the standard WordPress way; stricter input handling.
+- New readme sections: External services and Data.
+
 ## 1.3.0
 - Context, skills and memory: site instructions, built-in and site skills, and memory the AI keeps between sessions. AI apps read it all with the new `get-context` tool first (new tab: Context & skills).
 - Change history with undo: every AI change to posts, pages, fields (including page builder and SEO data), settings and terms is saved with its previous value. Undo one change or a whole session (new tab: Change history).

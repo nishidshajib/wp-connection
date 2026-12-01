@@ -6,7 +6,7 @@
  * because WordPress.org plugins must update through WordPress.org (guideline 8).
  *
  * How a release reaches sites:
- * 1. Bump "Version" in wp-connection.php and WPC_VERSION, and "Stable tag" in readme.txt.
+ * 1. Bump "Version" in wp-connection.php and WPCONN_VERSION, and "Stable tag" in readme.txt.
  * 2. Run bin/build.sh, then create a GitHub release tagged v1.2.0 (or 1.2.0) and attach
  *    dist/wp-connection.zip (the GitHub build). Mark betas as pre-releases.
  * 3. Sites check twice a day; the update shows in Dashboard → Updates, on the Plugins
@@ -15,9 +15,9 @@
 
 defined( 'ABSPATH' ) || exit;
 
-class WPC_Updater {
+class WPConn_Updater {
 
-	const CACHE = 'wpc_gh_releases';
+	const CACHE = 'wpconn_gh_releases';
 
 	public static function init() {
 		add_filter( 'pre_set_site_transient_update_plugins', array( __CLASS__, 'inject' ) );
@@ -29,11 +29,11 @@ class WPC_Updater {
 	}
 
 	public static function basename() {
-		return plugin_basename( WPC_FILE );
+		return plugin_basename( WPCONN_FILE );
 	}
 
 	public static function repo() {
-		$r = trim( (string) WPC_Settings::get( 'github_repo' ) );
+		$r = trim( (string) WPConn_Settings::get( 'github_repo' ) );
 		return preg_match( '#^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$#', $r ) ? $r : '';
 	}
 
@@ -73,7 +73,7 @@ class WPC_Updater {
 					'notes'      => (string) ( $r['body'] ?? '' ),
 					'url'        => (string) ( $r['html_url'] ?? '' ),
 					// Private repos download through the API asset URL with the token.
-					'package'    => $asset ? ( WPC_Settings::get( 'github_token' ) ? $asset['url'] : $asset['browser_download_url'] ) : '',
+					'package'    => $asset ? ( WPConn_Settings::get( 'github_token' ) ? $asset['url'] : $asset['browser_download_url'] ) : '',
 					'digest'     => $asset && ! empty( $asset['digest'] ) && 0 === strpos( $asset['digest'], 'sha256:' ) ? substr( $asset['digest'], 7 ) : '',
 				);
 			}
@@ -90,7 +90,7 @@ class WPC_Updater {
 
 	/** Newest release for the chosen channel that has a plugin zip attached. */
 	public static function latest() {
-		$beta = 'beta' === WPC_Settings::get( 'update_channel' );
+		$beta = 'beta' === WPConn_Settings::get( 'update_channel' );
 		foreach ( self::releases() as $r ) {
 			if ( $r['package'] && ( $beta || ! $r['prerelease'] ) ) {
 				return $r;
@@ -117,7 +117,7 @@ class WPC_Updater {
 			'requires'    => '6.9',
 			'requires_php' => '8.0',
 		);
-		if ( version_compare( $r['version'], WPC_VERSION, '>' ) ) {
+		if ( version_compare( $r['version'], WPCONN_VERSION, '>' ) ) {
 			$transient->response[ self::basename() ] = $item;
 		} else {
 			$transient->no_update[ self::basename() ] = $item; // Lets WordPress show the auto-update switch.
@@ -171,7 +171,7 @@ class WPC_Updater {
 			return $reply;
 		}
 		if ( 0 !== strpos( $package, 'https://github.com/' ) && 0 !== strpos( $package, 'https://api.github.com/' ) ) {
-			return new WP_Error( 'wpc_update', 'Update package is not on GitHub.' );
+			return new WP_Error( 'wpconn_update', 'Update package is not on GitHub.' );
 		}
 		if ( ! function_exists( 'download_url' ) ) {
 			require_once ABSPATH . 'wp-admin/includes/file.php';
@@ -182,7 +182,7 @@ class WPC_Updater {
 		}
 		if ( $r['digest'] && ! hash_equals( strtolower( $r['digest'] ), hash_file( 'sha256', $tmp ) ) ) {
 			wp_delete_file( $tmp );
-			return new WP_Error( 'wpc_update', 'The downloaded update does not match the checksum on GitHub, so it was not installed.' );
+			return new WP_Error( 'wpconn_update', 'The downloaded update does not match the checksum on GitHub, so it was not installed.' );
 		}
 		return $tmp;
 	}
@@ -190,12 +190,12 @@ class WPC_Updater {
 	/** Token for private repos, and the octet-stream Accept header for API asset URLs. */
 	public static function auth_header( $args, $url ) {
 		$repo  = self::repo();
-		$token = (string) WPC_Settings::get( 'github_token' );
+		$token = (string) WPConn_Settings::get( 'github_token' );
 		if ( ! $repo || 0 !== strpos( $url, 'https://api.github.com/repos/' . $repo . '/' ) ) {
 			return $args;
 		}
 		$args['headers'] = (array) ( $args['headers'] ?? array() );
-		$args['headers']['User-Agent'] = 'WP-Connections/' . WPC_VERSION;
+		$args['headers']['User-Agent'] = 'WP-Connections/' . WPCONN_VERSION;
 		if ( $token ) {
 			$args['headers']['Authorization'] = 'Bearer ' . $token;
 		}

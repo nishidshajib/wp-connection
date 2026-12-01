@@ -6,7 +6,7 @@
 
 defined( 'WP_UNINSTALL_PLUGIN' ) || exit;
 
-require_once __DIR__ . '/includes/class-wpc-settings.php';
-require_once __DIR__ . '/includes/class-wpc-install.php';
+require_once __DIR__ . '/includes/class-wpconn-settings.php';
+require_once __DIR__ . '/includes/class-wpconn-install.php';
 
-WPC_Install::remove_all_data();
+WPConn_Install::remove_all_data();

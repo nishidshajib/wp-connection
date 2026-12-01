@@ -16,7 +16,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-class WPC_SEO {
+class WPConn_SEO {
 
 	const FIELDS = array( 'title', 'description', 'focus_keyword', 'canonical', 'noindex', 'nofollow', 'og_title', 'og_description', 'og_image' );
 
@@ -39,10 +39,10 @@ class WPC_SEO {
 	public static function pick( $wanted = '' ) {
 		$a = self::active();
 		if ( ! $a ) {
-			return new WP_Error( 'wpc_seo_none', 'No supported SEO plugin is active (Yoast SEO, Rank Math or All in One SEO).' );
+			return new WP_Error( 'wpconn_seo_none', 'No supported SEO plugin is active (Yoast SEO, Rank Math or All in One SEO).' );
 		}
 		if ( $wanted ) {
-			return isset( $a[ $wanted ] ) ? $wanted : new WP_Error( 'wpc_seo_inactive', $wanted . ' is not active. Active: ' . implode( ', ', array_keys( $a ) ) );
+			return isset( $a[ $wanted ] ) ? $wanted : new WP_Error( 'wpconn_seo_inactive', $wanted . ' is not active. Active: ' . implode( ', ', array_keys( $a ) ) );
 		}
 		return array_key_first( $a );
 	}
@@ -184,7 +184,7 @@ class WPC_SEO {
 				clean_post_cache( $id );
 				return true;
 		}
-		return new WP_Error( 'wpc_seo', 'Unsupported SEO plugin.' );
+		return new WP_Error( 'wpconn_seo', 'Unsupported SEO plugin.' );
 	}
 
 	/* -------------------------------------------------------------- terms */
@@ -212,7 +212,7 @@ class WPC_SEO {
 				'noindex'       => 'noindex' === ( $m['wpseo_noindex'] ?? '' ) ? true : ( 'index' === ( $m['wpseo_noindex'] ?? '' ) ? false : null ),
 			);
 		}
-		return new WP_Error( 'wpc_seo_terms', 'Category and tag SEO fields are supported for Yoast SEO and Rank Math only.' );
+		return new WP_Error( 'wpconn_seo_terms', 'Category and tag SEO fields are supported for Yoast SEO and Rank Math only.' );
 	}
 
 	public static function update_term( $term, $plugin, $v ) {
@@ -257,7 +257,7 @@ class WPC_SEO {
 			wp_update_term( $term->term_id, $term->taxonomy, array() );
 			return true;
 		}
-		return new WP_Error( 'wpc_seo_terms', 'Category and tag SEO fields are supported for Yoast SEO and Rank Math only.' );
+		return new WP_Error( 'wpconn_seo_terms', 'Category and tag SEO fields are supported for Yoast SEO and Rank Math only.' );
 	}
 
 	/* ------------------------------------------------------------ helpers */

@@ -4,17 +4,17 @@
  *
  * - Site instructions: free text set by an admin (setting site_instructions).
  * - Skills: Markdown playbooks. Built-in ones ship in /skills/*.md (frontmatter:
- *   name, description); site skills live in option wpc_skills. Each can be off.
- * - Memory: short facts the AI saves about the site (option wpc_memory), visible
+ *   name, description); site skills live in option wpconn_skills. Each can be off.
+ * - Memory: short facts the AI saves about the site (option wpconn_memory), visible
  *   and removable in wp-admin. Only used when the memory setting is on.
  */
 
 defined( 'ABSPATH' ) || exit;
 
-class WPC_Context {
+class WPConn_Context {
 
-	const SKILLS = 'wpc_skills';
-	const MEMORY = 'wpc_memory';
+	const SKILLS = 'wpconn_skills';
+	const MEMORY = 'wpconn_memory';
 	const MAX_MEMORY = 200;
 
 	/* -------------------------------------------------------------- skills */
@@ -22,8 +22,8 @@ class WPC_Context {
 	/** id => [ name, description, body, source (builtin|site), on ] */
 	public static function skills() {
 		$out  = array();
-		$off  = (array) WPC_Settings::get( 'skills_off' );
-		foreach ( glob( WPC_DIR . '/skills/*.md' ) ?: array() as $file ) {
+		$off  = (array) WPConn_Settings::get( 'skills_off' );
+		foreach ( glob( WPCONN_DIR . '/skills/*.md' ) ?: array() as $file ) {
 			$id  = 'builtin-' . basename( $file, '.md' );
 			$md  = (string) file_get_contents( $file ); // phpcs:ignore
 			$fm  = self::frontmatter( $md );
@@ -66,13 +66,13 @@ class WPC_Context {
 		$site = is_array( $site ) ? $site : array();
 		$id   = $id ? sanitize_key( $id ) : 'site-' . sanitize_title( $name );
 		if ( 0 === strpos( $id, 'builtin-' ) ) {
-			return new WP_Error( 'wpc_skill', 'Built-in skills can’t be changed. Save a copy under a new name instead.' );
+			return new WP_Error( 'wpconn_skill', 'Built-in skills can’t be changed. Save a copy under a new name instead.' );
 		}
 		if ( '' === trim( $name ) || '' === trim( $body ) ) {
-			return new WP_Error( 'wpc_skill', 'A skill needs a name and a body.' );
+			return new WP_Error( 'wpconn_skill', 'A skill needs a name and a body.' );
 		}
 		if ( strlen( $body ) > 50000 ) {
-			return new WP_Error( 'wpc_skill', 'Skills are limited to 50 KB.' );
+			return new WP_Error( 'wpconn_skill', 'Skills are limited to 50 KB.' );
 		}
 		$site[ $id ] = array(
 			'name'        => sanitize_text_field( $name ),
@@ -91,11 +91,11 @@ class WPC_Context {
 	}
 
 	public static function set_skill_on( $id, $on ) {
-		$off = array_values( array_diff( (array) WPC_Settings::get( 'skills_off' ), array( $id ) ) );
+		$off = array_values( array_diff( (array) WPConn_Settings::get( 'skills_off' ), array( $id ) ) );
 		if ( ! $on ) {
 			$off[] = $id;
 		}
-		WPC_Settings::save( array( 'skills_off' => $off ) );
+		WPConn_Settings::save( array( 'skills_off' => $off ) );
 	}
 
 	/* -------------------------------------------------------------- memory */
@@ -106,17 +106,17 @@ class WPC_Context {
 	}
 
 	public static function remember( $key, $value ) {
-		if ( ! WPC_Settings::get( 'memory_on' ) ) {
-			return new WP_Error( 'wpc_memory_off', 'Memory is switched off on this site (Context & skills tab).' );
+		if ( ! WPConn_Settings::get( 'memory_on' ) ) {
+			return new WP_Error( 'wpconn_memory_off', 'Memory is switched off on this site (Context & skills tab).' );
 		}
 		$key   = mb_substr( sanitize_text_field( $key ), 0, 80 );
 		$value = mb_substr( sanitize_textarea_field( $value ), 0, 1000 );
 		if ( '' === $key || '' === $value ) {
-			return new WP_Error( 'wpc_input', 'Give a short key and a value.' );
+			return new WP_Error( 'wpconn_input', 'Give a short key and a value.' );
 		}
 		$m = self::memory();
 		$id = sanitize_title( $key );
-		$m[ $id ] = array( 'key' => $key, 'value' => $value, 'updated' => time(), 'by' => WPC_Auth::current_name() );
+		$m[ $id ] = array( 'key' => $key, 'value' => $value, 'updated' => time(), 'by' => WPConn_Auth::current_name() );
 		if ( count( $m ) > self::MAX_MEMORY ) {
 			uasort( $m, function ( $a, $b ) { return $a['updated'] <=> $b['updated']; } );
 			$m = array_slice( $m, -self::MAX_MEMORY, null, true );
@@ -142,7 +142,7 @@ class WPC_Context {
 	/** Plain-text briefing the AI reads first (also previewed in wp-admin). */
 	public static function briefing() {
 		global $wp_version;
-		$s     = WPC_Settings::all();
+		$s     = WPConn_Settings::all();
 		$theme = wp_get_theme();
 		$lines = array();
 		$lines[] = 'Site: ' . get_bloginfo( 'name' ) . ' (' . home_url() . ') · WordPress ' . $wp_version . ' · PHP ' . PHP_VERSION;
@@ -165,7 +165,7 @@ class WPC_Context {
 				$stack[] = $name;
 			}
 		}
-		$seo = class_exists( 'WPC_SEO' ) ? array_values( WPC_SEO::active() ) : array();
+		$seo = class_exists( 'WPConn_SEO' ) ? array_values( WPConn_SEO::active() ) : array();
 		$lines[] = 'Builder & plugins: ' . ( $stack ? implode( ', ', $stack ) : 'none detected (block editor)' ) . ( $seo ? ' · SEO: ' . implode( ', ', $seo ) : '' );
 		$lines[] = 'Mode: ' . ( ! empty( $s['read_mode'] ) ? 'READ MODE: only read tools work.' : 'read and write' ) . ' · New posts and pages start as drafts unless the user asks to publish.';
 		$lines[] = 'Every change you make is recorded in Change history and can be undone by the site owner.';

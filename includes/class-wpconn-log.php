@@ -1,18 +1,18 @@
 <?php
 /**
- * Activity log in the plugin's own table, {prefix}wpc_activity_log.
+ * Activity log in the plugin's own table, {prefix}wpconn_activity_log.
  */
 
 defined( 'ABSPATH' ) || exit;
 
-class WPC_Log {
+class WPConn_Log {
 
 	public static function init() {
-		add_action( WPC_Install::CRON, array( __CLASS__, 'cleanup' ) );
+		add_action( WPConn_Install::CRON, array( __CLASS__, 'cleanup' ) );
 	}
 
 	public static function table() {
-		return WPC_Install::tables()['log'];
+		return WPConn_Install::tables()['log'];
 	}
 
 	public static function add( $tool, $target, $ok, $message = '', $input = null, $is_write = false, $backup_id = null ) {
@@ -28,7 +28,7 @@ class WPC_Log {
 			self::table(),
 			array(
 				'created'   => current_time( 'mysql', true ),
-				'token'     => substr( WPC_Auth::current_name(), 0, 100 ),
+				'token'     => substr( WPConn_Auth::current_name(), 0, 100 ),
 				'tool'      => substr( (string) $tool, 0, 64 ),
 				'target'    => substr( (string) $target, 0, 255 ),
 				'ok'        => $ok ? 1 : 0,
@@ -89,7 +89,7 @@ class WPC_Log {
 	public static function cleanup() {
 		global $wpdb;
 		$t    = self::table();
-		$keep = max( 100, (int) WPC_Settings::get( 'log_keep' ) );
+		$keep = max( 100, (int) WPConn_Settings::get( 'log_keep' ) );
 		$cut  = (int) $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$t} ORDER BY id DESC LIMIT 1 OFFSET %d", $keep ) ); // phpcs:ignore
 		if ( $cut ) {
 			$wpdb->query( $wpdb->prepare( "DELETE FROM {$t} WHERE id <= %d", $cut ) ); // phpcs:ignore

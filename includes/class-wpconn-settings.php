@@ -1,13 +1,13 @@
 <?php
 /**
- * Settings: one option (wpc_settings) with defaults.
+ * Settings: one option (wpconn_settings) with defaults.
  */
 
 defined( 'ABSPATH' ) || exit;
 
-class WPC_Settings {
+class WPConn_Settings {
 
-	const OPTION = 'wpc_settings';
+	const OPTION = 'wpconn_settings';
 
 	/** Tool switches: key => [label, description, kind (read|write|destructive), group, default]. */
 	public static function tools() {
@@ -18,7 +18,6 @@ class WPC_Settings {
 			'maintenance'    => array( 'Maintenance', 'Flush permalinks and caches, regenerate Elementor CSS.', 'write', 'site', true ),
 			'list_plugins'   => array( 'List plugins', 'Installed plugins with versions and status.', 'read', 'plugins', true ),
 			'install_wporg'  => array( 'Install from wordpress.org', 'Install or update a plugin by its wordpress.org slug.', 'write', 'plugins', true ),
-			'install_zip'    => array( 'Install from zip URL', 'For premium plugins you have a download link for (https only).', 'write', 'plugins', true ),
 			'plugin_state'   => array( 'Activate / deactivate plugins', 'Change plugin status.', 'write', 'plugins', true ),
 			'delete_plugins' => array( 'Delete plugins', 'Remove an inactive plugin\'s files.', 'destructive', 'plugins', false ),
 			'switch_theme'   => array( 'Switch theme', 'Activate an installed theme.', 'write', 'plugins', true ),
@@ -34,15 +33,10 @@ class WPC_Settings {
 			'seo'            => array( 'SEO fields', 'Edit SEO title, description, focus keyword, canonical, noindex and social fields in Yoast SEO, Rank Math or All in One SEO.', 'write', 'content', true ),
 			'import_media'   => array( 'Import media from URL', 'Copy images from allowed hosts into the media library.', 'write', 'content', true ),
 			'read_files'     => array( 'List and read files', 'Inspect theme and plugin code.', 'read', 'files', true ),
-			'write_files'    => array( 'Write files', 'Create, overwrite or restore files in writable folders.', 'write', 'files', true ),
-			'delete_files'   => array( 'Delete files', 'Remove files in writable folders.', 'destructive', 'files', true ),
 			'fetch_url'      => array( 'Fetch URL', 'Read pages from this site or allowed hosts, as a visitor.', 'read', 'files', true ),
 			'read_logs'      => array( 'Read logs', 'This plugin\'s activity log and debug.log.', 'read', 'files', true ),
 		);
-		if ( WPC_WPORG_BUILD ) {
-			unset( $tools['install_zip'] ); // WordPress.org builds may only install from WordPress.org (guideline 8).
-		}
-		return $tools;
+		return apply_filters( 'wpconn_tools', $tools );
 	}
 
 	public static function groups() {
@@ -71,7 +65,7 @@ class WPC_Settings {
 			'stop_key'        => '',
 			'oauth_on'        => false,
 			'oauth_redirect_hosts' => '',
-			'github_repo'     => WPC_GITHUB_REPO,
+			'github_repo'     => WPCONN_GITHUB_REPO,
 			'update_channel'  => 'stable',
 			'github_token'    => '',
 			'tools'           => $tools,
@@ -125,6 +119,11 @@ class WPC_Settings {
 	public static function tool_on( $key ) {
 		$s = self::all();
 		return ! empty( $s['tools'][ $key ] );
+	}
+
+	/** Forget the cached settings (after they were changed outside save()). */
+	public static function flush() {
+		self::$cache = null;
 	}
 
 	public static function save( array $values ) {

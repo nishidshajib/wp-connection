@@ -3,16 +3,16 @@
  * Token authentication for MCP requests: x-api-key header, or an OAuth
  * access token sent as "Authorization: Bearer ...".
  *
- * Tokens are shown once; only SHA-256 hashes are stored (option wpc_tokens).
+ * Tokens are shown once; only SHA-256 hashes are stored (option wpconn_tokens).
  * Each token: name, user it acts as, preset (build|readonly), host it is bound
  * to, expiry and last use.
  */
 
 defined( 'ABSPATH' ) || exit;
 
-class WPC_Auth {
+class WPConn_Auth {
 
-	const OPTION = 'wpc_tokens';
+	const OPTION = 'wpconn_tokens';
 	const HEADER = 'HTTP_X_API_KEY';
 
 	/** Token record used for the current request, or null. */
@@ -34,13 +34,13 @@ class WPC_Auth {
 			return;
 		}
 		self::$fail = $reason;
-		if ( class_exists( 'WPC_Doctor' ) && WPC_Doctor::is_probe() ) {
+		if ( class_exists( 'WPConn_Doctor' ) && WPConn_Doctor::is_probe() ) {
 			return; // The connection doctor's own test request is not logged.
 		}
-		$key = 'wpc_authfail_' . md5( $reason . $who );
-		if ( ! get_transient( $key ) && class_exists( 'WPC_Log' ) ) {
+		$key = 'wpconn_authfail_' . md5( $reason . $who );
+		if ( ! get_transient( $key ) && class_exists( 'WPConn_Log' ) ) {
 			set_transient( $key, 1, MINUTE_IN_SECONDS ); // At most one log line per reason per minute.
-			WPC_Log::add( 'auth-refused', $who ? $who : self::client_ip(), false, $reason );
+			WPConn_Log::add( 'auth-refused', $who ? $who : self::client_ip(), false, $reason );
 		}
 	}
 
@@ -59,7 +59,7 @@ class WPC_Auth {
 		$why = self::$fail ? self::$fail : 'No API key sent.';
 		$response->set_status( 401 );
 		$response->header( 'WWW-Authenticate', 'Bearer realm="WP Connection", error="invalid_token", error_description="' . str_replace( '"', "'", $why ) . '"' );
-		$response->set_data( array( 'code' => 'wpc_unauthorized', 'message' => $why . ' Send a token from Tools → WP Connection → Access as the x-api-key header (or Authorization: Bearer).', 'data' => array( 'status' => 401 ) ) );
+		$response->set_data( array( 'code' => 'wpconn_unauthorized', 'message' => $why . ' Send a token from Tools → WP Connection → Access as the x-api-key header (or Authorization: Bearer).', 'data' => array( 'status' => 401 ) ) );
 		return $response;
 	}
 
@@ -93,7 +93,7 @@ class WPC_Auth {
 	}
 
 	private static function ip_allowed() {
-		$list = WPC_Settings::lines( 'ip_allowlist' );
+		$list = WPConn_Settings::lines( 'ip_allowlist' );
 		if ( ! $list ) {
 			return true;
 		}
@@ -130,7 +130,7 @@ class WPC_Auth {
 	}
 
 	public static function determine_user( $user_id ) {
-		if ( $user_id || ! self::is_mcp_request() || WPC_Guard::is_blocked() || ! WPC_Settings::get( 'enabled' ) ) {
+		if ( $user_id || ! self::is_mcp_request() || WPConn_Guard::is_blocked() || ! WPConn_Settings::get( 'enabled' ) ) {
 			return $user_id;
 		}
 		$key = self::request_key();
@@ -148,15 +148,15 @@ class WPC_Auth {
 			if ( ! hash_equals( $t['hash'], $hash ) ) {
 				continue;
 			}
-			if ( WPC_Settings::get( 'bind_domain' ) && ( $t['host'] ?? '' ) !== WPC_Guard::host() ) {
-				self::fail( 'Token was created on ' . ( $t['host'] ?? '?' ) . ', not ' . WPC_Guard::host() . '.', $t['name'] );
+			if ( WPConn_Settings::get( 'bind_domain' ) && ( $t['host'] ?? '' ) !== WPConn_Guard::host() ) {
+				self::fail( 'Token was created on ' . ( $t['host'] ?? '?' ) . ', not ' . WPConn_Guard::host() . '.', $t['name'] );
 				return $user_id;
 			}
 			if ( ! empty( $t['expires'] ) && time() > (int) $t['expires'] ) {
 				self::fail( 'Token has expired.', $t['name'] );
 				return $user_id;
 			}
-			if ( ! empty( $t['oauth'] ) && ( ! class_exists( 'WPC_OAuth' ) || ! WPC_OAuth::enabled() ) ) {
+			if ( ! empty( $t['oauth'] ) && ( ! class_exists( 'WPConn_OAuth' ) || ! WPConn_OAuth::enabled() ) ) {
 				self::fail( 'OAuth sign-in is switched off, so tokens from it are paused.', $t['name'] );
 				return $user_id;
 			}
@@ -179,11 +179,11 @@ class WPC_Auth {
 	}
 
 	private static function rate_ok( $id ) {
-		$limit = (int) WPC_Settings::get( 'rate_limit' );
+		$limit = (int) WPConn_Settings::get( 'rate_limit' );
 		if ( $limit <= 0 ) {
 			return true;
 		}
-		$key   = 'wpc_rl_' . $id . '_' . gmdate( 'YmdHi' );
+		$key   = 'wpconn_rl_' . $id . '_' . gmdate( 'YmdHi' );
 		$count = (int) get_transient( $key );
 		if ( $count >= $limit ) {
 			return false;
@@ -219,11 +219,11 @@ class WPC_Auth {
 	/** Token from the x-api-key header, or from "Authorization: Bearer ...". */
 	private static function request_key() {
 		if ( ! empty( $_SERVER[ self::HEADER ] ) ) {
-			return trim( wp_unslash( $_SERVER[ self::HEADER ] ) ); // phpcs:ignore
+			return trim( sanitize_text_field( wp_unslash( $_SERVER[ self::HEADER ] ) ) );
 		}
 		foreach ( array( 'HTTP_AUTHORIZATION', 'REDIRECT_HTTP_AUTHORIZATION' ) as $h ) {
-			$v = isset( $_SERVER[ $h ] ) ? trim( wp_unslash( $_SERVER[ $h ] ) ) : ''; // phpcs:ignore
-			if ( preg_match( '/^Bearer\s+(wpc_[A-Za-z0-9]+)$/', $v, $m ) ) {
+			$v = isset( $_SERVER[ $h ] ) ? trim( sanitize_text_field( wp_unslash( $_SERVER[ $h ] ) ) ) : '';
+			if ( preg_match( '/^Bearer\s+((?:wpconn|wpc)_[A-Za-z0-9]+)$/', $v, $m ) ) {
 				return $m[1];
 			}
 		}
@@ -242,14 +242,14 @@ class WPC_Auth {
 	}
 
 	public static function create( $name, $user_id, $days, $preset, $oauth_client = '' ) {
-		$token  = 'wpc_' . bin2hex( random_bytes( 24 ) );
+		$token  = 'wpconn_' . bin2hex( random_bytes( 24 ) );
 		$tokens = self::tokens();
 		$id     = wp_generate_password( 10, false, false );
 		$tokens[ $id ] = array(
 			'name'      => $name ? $name : 'AI app',
 			'hash'      => hash( 'sha256', $token ),
 			'user_id'   => (int) $user_id,
-			'host'      => WPC_Guard::host(),
+			'host'      => WPConn_Guard::host(),
 			'preset'    => 'readonly' === $preset ? 'readonly' : 'build',
 			'created'   => time(),
 			'expires'   => $days > 0 ? time() + $days * DAY_IN_SECONDS : 0,

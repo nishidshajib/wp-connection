@@ -5,7 +5,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-class WPC_Guard {
+class WPConn_Guard {
 
 	public static function init() {
 		add_action( 'send_headers', array( __CLASS__, 'noindex_header' ) );
@@ -22,9 +22,11 @@ class WPC_Guard {
 
 	/** True on a blocked (production) host. Checks the site URL and the request host. */
 	public static function is_blocked() {
-		$blocked = WPC_Settings::lines( 'blocked_hosts' );
-		if ( defined( 'WPC_BLOCKED_HOSTS' ) ) {
-			$blocked = array_merge( $blocked, array_map( 'trim', explode( ',', strtolower( WPC_BLOCKED_HOSTS ) ) ) );
+		$blocked = WPConn_Settings::lines( 'blocked_hosts' );
+		foreach ( array( 'WPCONN_BLOCKED_HOSTS', 'WPC_BLOCKED_HOSTS' ) as $const ) { // WPC_BLOCKED_HOSTS: name used before 1.3.1.
+			if ( defined( $const ) ) {
+				$blocked = array_merge( $blocked, array_map( 'trim', explode( ',', strtolower( (string) constant( $const ) ) ) ) );
+			}
 		}
 		$hosts = array( self::host() );
 		if ( isset( $_SERVER['HTTP_HOST'] ) ) {
@@ -38,44 +40,44 @@ class WPC_Guard {
 	}
 
 	public static function noindex_header() {
-		if ( self::protect() && WPC_Settings::get( 'noindex_header' ) && ! headers_sent() ) {
+		if ( self::protect() && WPConn_Settings::get( 'noindex_header' ) && ! headers_sent() ) {
 			header( 'X-Robots-Tag: noindex, nofollow, noarchive', true );
 		}
 	}
 
 	public static function noindex_rest( $response ) {
-		if ( self::protect() && WPC_Settings::get( 'noindex_header' ) && $response instanceof WP_REST_Response ) {
+		if ( self::protect() && WPConn_Settings::get( 'noindex_header' ) && $response instanceof WP_REST_Response ) {
 			$response->header( 'X-Robots-Tag', 'noindex, nofollow, noarchive' );
 		}
 		return $response;
 	}
 
 	public static function robots_txt( $txt ) {
-		if ( self::protect() && WPC_Settings::get( 'robots_block' ) ) {
+		if ( self::protect() && WPConn_Settings::get( 'robots_block' ) ) {
 			return "# Staging site: crawling is blocked.\nUser-agent: *\nDisallow: /\n";
 		}
 		return $txt;
 	}
 
 	public static function force_discourage( $pre ) {
-		if ( self::protect() && WPC_Settings::get( 'lock_discourage' ) ) {
+		if ( self::protect() && WPConn_Settings::get( 'lock_discourage' ) ) {
 			return '0';
 		}
 		return $pre;
 	}
 
 	public static function block_mail_without_test_address( $return, $atts ) {
-		if ( self::protect() && WPC_Settings::get( 'email_redirect' ) && ! is_email( WPC_Settings::get( 'test_email' ) ) ) {
+		if ( self::protect() && WPConn_Settings::get( 'email_redirect' ) && ! is_email( WPConn_Settings::get( 'test_email' ) ) ) {
 			return false; // No test address set: do not send staging email to anyone.
 		}
 		return $return;
 	}
 
 	public static function redirect_mail( $atts ) {
-		if ( ! self::protect() || ! WPC_Settings::get( 'email_redirect' ) ) {
+		if ( ! self::protect() || ! WPConn_Settings::get( 'email_redirect' ) ) {
 			return $atts;
 		}
-		$test = WPC_Settings::get( 'test_email' );
+		$test = WPConn_Settings::get( 'test_email' );
 		if ( ! is_email( $test ) ) {
 			return $atts;
 		}

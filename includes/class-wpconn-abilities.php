@@ -5,7 +5,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-class WPC_Abilities {
+class WPConn_Abilities {
 
 	const NS       = 'wp-connection';
 	const CATEGORY = 'wp-connection';
@@ -40,16 +40,16 @@ class WPC_Abilities {
 		$any  = array( 'type' => array( 'string', 'number', 'integer', 'boolean', 'array', 'object', 'null' ) );
 		$root = array( 'type' => 'string', 'description' => 'Folder key. Call site-info to see available folders (e.g. theme, calculator, mu-plugins, content = wp-content read-only).' );
 
-		return array(
+		$defs = array(
 			'get-context'      => array( 'Get site context', 'CALL THIS FIRST in every session. Returns the site owner\'s instructions, the site setup (builder, plugins, SEO), the available skills and what you remembered about this site.', array(), array(), 'get_context', true, false, array( 'context' ) ),
 			'get-skill'        => array( 'Get skill', 'Read one skill playbook by id (ids are listed by get-context). Follow its steps for that kind of task.', array( 'id' => $str ), array( 'id' ), 'get_skill', true, false, array( 'context' ) ),
 			'save-skill'       => array( 'Save skill', 'Create or update a site skill: a short Markdown playbook for a recurring task. Built-in skills can\'t be changed.', array( 'id' => $str, 'name' => $str, 'description' => $str, 'body' => $str ), array( 'name', 'body' ), 'save_skill', false, false, array( 'skills' ) ),
 			'remember'         => array( 'Remember', 'Save a short fact about this site for future sessions (e.g. key "Fonts", value "Space Grotesk headings, Inter body"). Same key replaces the old value.', array( 'key' => $str, 'value' => $str ), array( 'key', 'value' ), 'remember', false, false, array( 'memory' ) ),
 			'forget'           => array( 'Forget', 'Remove a remembered fact by its id (from get-context).', array( 'id' => $str ), array( 'id' ), 'forget', false, false, array( 'memory' ) ),
 			'list-changes'     => array( 'List recent changes', 'Changes AI apps made recently (type, item, summary, undone). Undo is done by the site owner in wp-admin.', array( 'limit' => $int, 'type' => $str ), array(), 'list_changes', true, false, array( 'history' ) ),
-			'site-info'        => array( 'Site info', 'WordPress, PHP and server details, active theme, plugins, writable folders, enabled tools and staging-protection status.', array(), array(), 'site_info', true, false, array( 'site_info' ) ),
+			'site-info'        => array( 'Site info', 'WordPress, PHP and server details, active theme, plugins, file folders (and whether they are writable), enabled tools and staging-protection status.', array(), array(), 'site_info', true, false, array( 'site_info' ) ),
 			'list-plugins'     => array( 'List plugins', 'All installed plugins with version and active status.', array(), array(), 'list_plugins', true, false, array( 'list_plugins' ) ),
-			'install-plugin'   => array( 'Install plugin', 'Install (or update with overwrite=true) a plugin from wordpress.org by slug, or from an https zip URL. Optionally activate it.', array( 'slug' => $str, 'zip_url' => $str, 'activate' => $bool, 'overwrite' => $bool ), array(), 'install_plugin', false, false, array( 'install_wporg', 'install_zip' ) ),
+			'install-plugin'   => array( 'Install plugin', 'Install (or update with overwrite=true) a plugin from wordpress.org by its slug. Optionally activate it.', array( 'slug' => $str, 'activate' => $bool, 'overwrite' => $bool ), array( 'slug' ), 'install_plugin', false, false, array( 'install_wporg' ) ),
 			'set-plugin-state' => array( 'Activate, deactivate or delete a plugin', 'plugin = plugin file from list-plugins, e.g. "seo-by-rank-math/rank-math.php". Delete requires it to be inactive.', array( 'plugin' => $str, 'action' => array( 'type' => 'string', 'enum' => array( 'activate', 'deactivate', 'delete' ) ) ), array( 'plugin', 'action' ), 'set_plugin_state', false, true, array( 'plugin_state' ) ),
 			'activate-theme'   => array( 'Activate theme', 'Switch the active theme by folder name.', array( 'stylesheet' => $str ), array( 'stylesheet' ), 'activate_theme', false, false, array( 'switch_theme' ) ),
 			'get-option'       => array( 'Get options', 'Read one or more options by name. Secret values are hidden.', array( 'names' => array( 'type' => 'array', 'items' => $str ) ), array( 'names' ), 'get_option', true, false, array( 'read_options' ) ),
@@ -64,14 +64,11 @@ class WPC_Abilities {
 			'import-media'     => array( 'Import media from URL', 'Copy a file from an allowed host into the media library, keeping its file name and /uploads/YYYY/MM/ folder. Skips files already imported from the same URL.', array( 'url' => $str, 'year_month' => $str, 'title' => $str, 'alt' => $str, 'caption' => $str, 'description' => $str, 'parent' => $int, 'date' => $str ), array( 'url' ), 'import_media', false, false, array( 'import_media' ) ),
 			'list-files'       => array( 'List files', 'List files in an allowed folder.', array( 'root' => $root, 'path' => $str, 'recursive' => $bool ), array( 'root' ), 'list_files', true, false, array( 'read_files' ) ),
 			'read-file'        => array( 'Read file', 'Read a file in an allowed folder (text as utf8, binary as base64).', array( 'root' => $root, 'path' => $str ), array( 'root', 'path' ), 'read_file', true, false, array( 'read_files' ) ),
-			'write-file'       => array( 'Write file', 'Create or overwrite a file in a writable folder. PHP is syntax-checked first; the previous version is backed up. encoding: utf8 (default) or base64 for binary files.', array( 'root' => $root, 'path' => $str, 'content' => $str, 'encoding' => array( 'type' => 'string', 'enum' => array( 'utf8', 'base64' ) ) ), array( 'root', 'path', 'content' ), 'write_file', false, false, array( 'write_files' ) ),
-			'list-backups'     => array( 'List file backups', 'Previous versions stored for a file.', array( 'root' => $root, 'path' => $str ), array( 'root', 'path' ), 'list_backups', true, false, array( 'read_files' ) ),
-			'restore-file'     => array( 'Restore file backup', 'Put back a previous version of a file by backup id.', array( 'backup_id' => $int ), array( 'backup_id' ), 'restore_file', false, false, array( 'write_files' ) ),
-			'delete-file'      => array( 'Delete file', 'Delete a file (backed up first) or an empty folder in a writable folder.', array( 'root' => $root, 'path' => $str ), array( 'root', 'path' ), 'delete_file', false, true, array( 'delete_files' ) ),
 			'fetch-url'        => array( 'Fetch URL', 'GET a URL from the server as an anonymous visitor: status, headers and body. Allowed: this site and the hosts in settings.', array( 'url' => $str, 'max_bytes' => $int ), array( 'url' ), 'fetch_url', true, false, array( 'fetch_url' ) ),
 			'maintenance'      => array( 'Maintenance', 'flush_rewrite, flush_cache, elementor_css (regenerate) or all.', array( 'task' => array( 'type' => 'string', 'enum' => array( 'flush_rewrite', 'flush_cache', 'elementor_css', 'all' ) ) ), array( 'task' ), 'maintenance', false, false, array( 'maintenance' ) ),
 			'read-log'         => array( 'Read activity log', 'Latest WP Connection activity entries and the tail of wp-content/debug.log.', array( 'limit' => $int ), array(), 'read_log', true, false, array( 'read_logs' ) ),
 		);
+		return apply_filters( 'wpconn_ability_definitions', $defs );
 	}
 
 	public static function available( $name ) {
@@ -80,7 +77,7 @@ class WPC_Abilities {
 			return false;
 		}
 		foreach ( $d[7] as $toggle ) {
-			if ( WPC_Settings::tool_on( $toggle ) ) {
+			if ( WPConn_Settings::tool_on( $toggle ) ) {
 				return true;
 			}
 		}
@@ -113,10 +110,10 @@ class WPC_Abilities {
 					'category'            => self::CATEGORY,
 					'input_schema'        => $schema,
 					'execute_callback'    => function ( $input = null ) use ( $name, $method, $readonly ) {
-						return WPC_Abilities::run( $name, $method, is_array( $input ) ? $input : array(), $readonly );
+						return WPConn_Abilities::run( $name, $method, is_array( $input ) ? $input : array(), $readonly );
 					},
 					'permission_callback' => function () use ( $name, $readonly ) {
-						return WPC_Abilities::permission( $name, $readonly );
+						return WPConn_Abilities::permission( $name, $readonly );
 					},
 					'meta'                => array(
 						'show_in_rest' => false,
@@ -129,7 +126,7 @@ class WPC_Abilities {
 	}
 
 	public static function register_server( $adapter ) {
-		if ( WPC_Guard::is_blocked() || ! WPC_Settings::get( 'enabled' ) || ! class_exists( '\WP\MCP\Transport\HttpTransport' ) ) {
+		if ( WPConn_Guard::is_blocked() || ! WPConn_Settings::get( 'enabled' ) || ! class_exists( '\WP\MCP\Transport\HttpTransport' ) ) {
 			return;
 		}
 		try {
@@ -139,7 +136,7 @@ class WPC_Abilities {
 				'mcp',
 				'WP Connection',
 				'Tools for building and editing this WordPress site. Call get-context first: it has the owner\'s instructions, the site setup, skills and memory. Every change is recorded and can be undone by the owner.',
-				WPC_VERSION,
+				WPCONN_VERSION,
 				array( \WP\MCP\Transport\HttpTransport::class ),
 				\WP\MCP\Infrastructure\ErrorHandling\ErrorLogMcpErrorHandler::class,
 				null,
@@ -149,39 +146,41 @@ class WPC_Abilities {
 				array( __CLASS__, 'transport_permission' )
 			);
 		} catch ( \Throwable $e ) {
-			error_log( 'WP Connection: could not create MCP server: ' . $e->getMessage() ); // phpcs:ignore
+			if ( defined( 'WP_DEBUG' ) && WP_DEBUG ) {
+				error_log( 'WP Connection: could not create MCP server: ' . $e->getMessage() ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- only with WP_DEBUG on.
+			}
 		}
 	}
 
 	public static function transport_permission() {
-		return WPC_Settings::get( 'enabled' ) && ! WPC_Guard::is_blocked() && WPC_Auth::is_token_request() && current_user_can( 'manage_options' );
+		return WPConn_Settings::get( 'enabled' ) && ! WPConn_Guard::is_blocked() && WPConn_Auth::is_token_request() && current_user_can( 'manage_options' );
 	}
 
 	public static function permission( $name, $readonly ) {
-		if ( WPC_Guard::is_blocked() || ! WPC_Settings::get( 'enabled' ) || ! current_user_can( 'manage_options' ) ) {
+		if ( WPConn_Guard::is_blocked() || ! WPConn_Settings::get( 'enabled' ) || ! current_user_can( 'manage_options' ) ) {
 			return false;
 		}
 		if ( ! self::available( $name ) ) {
-			return new WP_Error( 'wpc_tool_off', 'This tool is switched off in WP Connection → Tools & permissions.' );
+			return new WP_Error( 'wpconn_tool_off', 'This tool is switched off in WP Connection → Tools & permissions.' );
 		}
-		if ( ! $readonly && WPC_Auth::is_readonly() ) {
-			return new WP_Error( 'wpc_readonly_token', 'This token is read-only.' );
+		if ( ! $readonly && WPConn_Auth::is_readonly() ) {
+			return new WP_Error( 'wpconn_readonly_token', 'This token is read-only.' );
 		}
-		if ( ! $readonly && WPC_Settings::get( 'read_mode' ) ) {
-			return new WP_Error( 'wpc_read_mode', 'Read Mode is on for this site, so only read tools work. The site owner can switch it off in WP Connection → Safety.' );
+		if ( ! $readonly && WPConn_Settings::get( 'read_mode' ) ) {
+			return new WP_Error( 'wpconn_read_mode', 'Read Mode is on for this site, so only read tools work. The site owner can switch it off in WP Connection → Safety.' );
 		}
 		return true;
 	}
 
 	/** Wrapper: guard, run, log. */
 	public static function run( $name, $method, $input, $readonly ) {
-		if ( WPC_Guard::is_blocked() ) {
-			return new WP_Error( 'wpc_blocked', 'WP Connection is disabled on this domain.' );
+		if ( WPConn_Guard::is_blocked() ) {
+			return new WP_Error( 'wpconn_blocked', 'WP Connection is disabled on this domain.' );
 		}
 		try {
-			$result = call_user_func( array( __CLASS__, 'do_' . $method ), $input );
+			$result = call_user_func( is_array( $method ) ? $method : array( __CLASS__, 'do_' . $method ), $input );
 		} catch ( \Throwable $e ) {
-			$result = new WP_Error( 'wpc_exception', $e->getMessage() );
+			$result = new WP_Error( 'wpconn_exception', $e->getMessage() );
 		}
 		$target = '';
 		foreach ( array( 'path', 'url', 'slug', 'plugin', 'name', 'stylesheet', 'task' ) as $k ) {
@@ -197,7 +196,7 @@ class WPC_Abilities {
 			$target = '#' . (int) $result['id'];
 		}
 		$backup = is_array( $result ) && ! empty( $result['backup_id'] ) ? (int) $result['backup_id'] : null;
-		WPC_Log::add( $name, $target, ! is_wp_error( $result ), is_wp_error( $result ) ? $result->get_error_message() : '', $input, ! $readonly, $backup );
+		WPConn_Log::add( $name, $target, ! is_wp_error( $result ), is_wp_error( $result ) ? $result->get_error_message() : '', $input, ! $readonly, $backup );
 		return $result;
 	}
 
@@ -225,9 +224,9 @@ class WPC_Abilities {
 			),
 			'staging'     => array(
 				'search_engines_discouraged' => '0' === (string) get_option( 'blog_public' ),
-				'x_robots_tag_header'        => (bool) WPC_Settings::get( 'noindex_header' ),
-				'robots_txt_blocks_all'      => (bool) WPC_Settings::get( 'robots_block' ),
-				'email_redirected_to'        => WPC_Settings::get( 'email_redirect' ) ? ( WPC_Settings::get( 'test_email' ) ? WPC_Settings::get( 'test_email' ) : 'blocked (no test address)' ) : 'off',
+				'x_robots_tag_header'        => (bool) WPConn_Settings::get( 'noindex_header' ),
+				'robots_txt_blocks_all'      => (bool) WPConn_Settings::get( 'robots_block' ),
+				'email_redirected_to'        => WPConn_Settings::get( 'email_redirect' ) ? ( WPConn_Settings::get( 'test_email' ) ? WPConn_Settings::get( 'test_email' ) : 'blocked (no test address)' ) : 'off',
 				'https'                      => is_ssl() || 0 === strpos( home_url(), 'https://' ),
 			),
 			'versions'    => array(
@@ -235,7 +234,7 @@ class WPC_Abilities {
 				'php'       => PHP_VERSION,
 				'mysql'     => $wpdb->db_server_info(),
 				'server'    => isset( $_SERVER['SERVER_SOFTWARE'] ) ? sanitize_text_field( wp_unslash( $_SERVER['SERVER_SOFTWARE'] ) ) : '',
-				'wp_connection' => WPC_VERSION,
+				'wp_connection' => WPCONN_VERSION,
 				'mcp_adapter'    => defined( 'WP_MCP_VERSION' ) ? WP_MCP_VERSION : null,
 			),
 			'limits'      => array(
@@ -256,8 +255,8 @@ class WPC_Abilities {
 			),
 			'theme'       => array( 'name' => $theme->get( 'Name' ), 'stylesheet' => $theme->get_stylesheet(), 'template' => $theme->get_template(), 'version' => $theme->get( 'Version' ) ),
 			'plugins'     => self::do_list_plugins( array() ),
-			'file_roots'  => array_map( function ( $r ) { return array( 'folder' => $r[2], 'writable' => $r[1] ); }, WPC_Files::roots() ),
-			'enabled_tools' => array_keys( array_filter( WPC_Settings::get( 'tools' ) ) ),
+			'file_roots'  => array_map( function ( $r ) { return array( 'folder' => $r[2], 'writable' => $r[1] ); }, WPConn_Files::roots() ),
+			'enabled_tools' => array_keys( array_filter( WPConn_Settings::get( 'tools' ) ) ),
 			'counts'      => array(
 				'posts'       => (int) wp_count_posts( 'post' )->publish,
 				'pages'       => (int) wp_count_posts( 'page' )->publish,
@@ -280,30 +279,20 @@ class WPC_Abilities {
 
 	public static function do_install_plugin( $in ) {
 		self::admin_includes();
+		$api = plugins_api( 'plugin_information', array( 'slug' => sanitize_key( (string) ( $in['slug'] ?? '' ) ), 'fields' => array( 'sections' => false ) ) );
+		if ( is_wp_error( $api ) ) {
+			return $api;
+		}
+		return self::install_package( $api->download_link, $in );
+	}
+
+	/** Install a plugin package with the core upgrader. */
+	public static function install_package( $pkg, $in ) {
+		self::admin_includes();
 		if ( 'direct' !== get_filesystem_method() ) {
-			return new WP_Error( 'wpc_fs', 'Filesystem method is not "direct"; plugin installs need direct file access on this host.' );
+			return new WP_Error( 'wpconn_fs', 'Filesystem method is not "direct"; plugin installs need direct file access on this host.' );
 		}
 		WP_Filesystem();
-		if ( ! empty( $in['zip_url'] ) ) {
-			if ( ! WPC_Settings::tool_on( 'install_zip' ) ) {
-				return new WP_Error( 'wpc_tool_off', 'Installing from a zip URL is switched off in WP Connection.' );
-			}
-			$pkg = esc_url_raw( $in['zip_url'] );
-			if ( 0 !== strpos( $pkg, 'https://' ) ) {
-				return new WP_Error( 'wpc_url', 'zip_url must be https.' );
-			}
-		} elseif ( ! empty( $in['slug'] ) ) {
-			if ( ! WPC_Settings::tool_on( 'install_wporg' ) ) {
-				return new WP_Error( 'wpc_tool_off', 'Installing from wordpress.org is switched off in WP Connection.' );
-			}
-			$api = plugins_api( 'plugin_information', array( 'slug' => sanitize_key( $in['slug'] ), 'fields' => array( 'sections' => false ) ) );
-			if ( is_wp_error( $api ) ) {
-				return $api;
-			}
-			$pkg = $api->download_link;
-		} else {
-			return new WP_Error( 'wpc_input', 'Give slug or zip_url.' );
-		}
 		$skin     = new WP_Ajax_Upgrader_Skin();
 		$upgrader = new Plugin_Upgrader( $skin );
 		$res      = $upgrader->install( $pkg, array( 'overwrite_package' => ! empty( $in['overwrite'] ) ) );
@@ -312,7 +301,7 @@ class WPC_Abilities {
 		}
 		if ( ! $res ) {
 			$errs = $skin->get_errors();
-			return is_wp_error( $errs ) && $errs->has_errors() ? $errs : new WP_Error( 'wpc_install', 'Install failed: ' . implode( ' | ', (array) $skin->get_upgrade_messages() ) );
+			return is_wp_error( $errs ) && $errs->has_errors() ? $errs : new WP_Error( 'wpconn_install', 'Install failed: ' . implode( ' | ', (array) $skin->get_upgrade_messages() ) );
 		}
 		$file = $upgrader->plugin_info();
 		$out  = array( 'installed' => $file );
@@ -329,17 +318,17 @@ class WPC_Abilities {
 	public static function do_set_plugin_state( $in ) {
 		self::admin_includes();
 		$file = $in['plugin'];
-		if ( plugin_basename( WPC_FILE ) === $file && 'activate' !== $in['action'] ) {
-			return new WP_Error( 'wpc_self', 'WP Connection cannot deactivate itself; do that in wp-admin.' );
+		if ( plugin_basename( WPCONN_FILE ) === $file && 'activate' !== $in['action'] ) {
+			return new WP_Error( 'wpconn_self', 'WP Connection cannot deactivate itself; do that in wp-admin.' );
 		}
-		if ( 'delete' === $in['action'] && ! WPC_Settings::tool_on( 'delete_plugins' ) ) {
-			return new WP_Error( 'wpc_tool_off', 'Deleting plugins is switched off in WP Connection.' );
+		if ( 'delete' === $in['action'] && ! WPConn_Settings::tool_on( 'delete_plugins' ) ) {
+			return new WP_Error( 'wpconn_tool_off', 'Deleting plugins is switched off in WP Connection.' );
 		}
 		if ( 0 === strpos( $file, 'mcp-adapter/' ) && 'activate' !== $in['action'] ) {
-			return new WP_Error( 'wpc_self', 'The MCP Adapter is needed for this connection; change it in wp-admin.' );
+			return new WP_Error( 'wpconn_self', 'The MCP Adapter is needed for this connection; change it in wp-admin.' );
 		}
 		if ( ! array_key_exists( $file, get_plugins() ) ) {
-			return new WP_Error( 'wpc_not_found', 'Plugin not found. Use list-plugins for exact file names.' );
+			return new WP_Error( 'wpconn_not_found', 'Plugin not found. Use list-plugins for exact file names.' );
 		}
 		switch ( $in['action'] ) {
 			case 'activate':
@@ -351,7 +340,7 @@ class WPC_Abilities {
 				break;
 			case 'delete':
 				if ( is_plugin_active( $file ) ) {
-					return new WP_Error( 'wpc_active', 'Deactivate it first.' );
+					return new WP_Error( 'wpconn_active', 'Deactivate it first.' );
 				}
 				WP_Filesystem();
 				$r = delete_plugins( array( $file ) );
@@ -366,7 +355,7 @@ class WPC_Abilities {
 	public static function do_activate_theme( $in ) {
 		$theme = wp_get_theme( $in['stylesheet'] );
 		if ( ! $theme->exists() ) {
-			return new WP_Error( 'wpc_not_found', 'Theme folder not found.' );
+			return new WP_Error( 'wpconn_not_found', 'Theme folder not found.' );
 		}
 		if ( $theme->errors() ) {
 			return $theme->errors();
@@ -380,7 +369,7 @@ class WPC_Abilities {
 	public static function do_get_option( $in ) {
 		$out = array();
 		foreach ( (array) $in['names'] as $n ) {
-			if ( 0 === strpos( strtolower( $n ), 'wpc_' ) || preg_match( '/(_key|_salt|password|secret|token)$/i', $n ) ) {
+			if ( 0 === strpos( strtolower( $n ), 'wpconn_' ) || preg_match( '/(_key|_salt|password|secret|token)$/i', $n ) ) {
 				$out[ $n ] = '[hidden]';
 				continue;
 			}
@@ -392,8 +381,8 @@ class WPC_Abilities {
 	public static function do_update_option( $in ) {
 		$n = (string) $in['name'];
 		global $wpdb;
-		if ( in_array( strtolower( $n ), self::PROTECTED_OPTIONS, true ) || 0 === strpos( strtolower( $n ), 'wpc_' ) || $wpdb->prefix . 'user_roles' === $n ) {
-			return new WP_Error( 'wpc_protected', "Option '$n' is protected." );
+		if ( in_array( strtolower( $n ), self::PROTECTED_OPTIONS, true ) || 0 === strpos( strtolower( $n ), 'wpconn_' ) || $wpdb->prefix . 'user_roles' === $n ) {
+			return new WP_Error( 'wpconn_protected', "Option '$n' is protected." );
 		}
 		$autoload = isset( $in['autoload'] ) ? (bool) $in['autoload'] : null;
 		update_option( $n, $in['value'], $autoload );
@@ -443,7 +432,7 @@ class WPC_Abilities {
 			$p = get_page_by_path( trim( $in['path'], '/' ), OBJECT, $in['post_type'] ?? array( 'page', 'post' ) );
 		}
 		if ( ! $p ) {
-			return new WP_Error( 'wpc_not_found', 'Post not found.' );
+			return new WP_Error( 'wpconn_not_found', 'Post not found.' );
 		}
 		$out = array(
 			'id'             => $p->ID,
@@ -508,7 +497,7 @@ class WPC_Abilities {
 		}
 		if ( ! empty( $in['id'] ) ) {
 			if ( ! get_post( (int) $in['id'] ) ) {
-				return new WP_Error( 'wpc_not_found', 'Post not found.' );
+				return new WP_Error( 'wpconn_not_found', 'Post not found.' );
 			}
 			$arr['ID'] = (int) $in['id'];
 			$id        = wp_update_post( wp_slash( $arr ), true );
@@ -534,8 +523,8 @@ class WPC_Abilities {
 				}
 			}
 			// Yoast builds its front-end data on save_post, which ran before this meta was written.
-			if ( array_filter( array_keys( $in['meta'] ), array( 'WPC_SEO', 'is_yoast_key' ) ) ) {
-				WPC_SEO::resave( $id );
+			if ( array_filter( array_keys( $in['meta'] ), array( 'WPConn_SEO', 'is_yoast_key' ) ) ) {
+				WPConn_SEO::resave( $id );
 			}
 		}
 		if ( ! empty( $in['terms'] ) && is_array( $in['terms'] ) ) {
@@ -554,18 +543,18 @@ class WPC_Abilities {
 	public static function do_trash_post( $in ) {
 		$id = (int) $in['id'];
 		if ( ! get_post( $id ) ) {
-			return new WP_Error( 'wpc_not_found', 'Post not found.' );
+			return new WP_Error( 'wpconn_not_found', 'Post not found.' );
 		}
-		if ( ! empty( $in['force'] ) && ! WPC_Settings::tool_on( 'delete_posts' ) ) {
-			return new WP_Error( 'wpc_tool_off', 'Permanent delete is switched off in WP Connection; the post can only be trashed.' );
+		if ( ! empty( $in['force'] ) && ! WPConn_Settings::tool_on( 'delete_posts' ) ) {
+			return new WP_Error( 'wpconn_tool_off', 'Permanent delete is switched off in WP Connection; the post can only be trashed.' );
 		}
 		$r = ! empty( $in['force'] ) ? wp_delete_post( $id, true ) : wp_trash_post( $id );
-		return $r ? array( 'id' => $id, 'deleted' => ! empty( $in['force'] ), 'trashed' => empty( $in['force'] ) ) : new WP_Error( 'wpc_trash', 'Could not trash post.' );
+		return $r ? array( 'id' => $id, 'deleted' => ! empty( $in['force'] ), 'trashed' => empty( $in['force'] ) ) : new WP_Error( 'wpconn_trash', 'Could not trash post.' );
 	}
 
 	public static function do_upsert_term( $in ) {
 		if ( ! taxonomy_exists( $in['taxonomy'] ) ) {
-			return new WP_Error( 'wpc_tax', 'Unknown taxonomy.' );
+			return new WP_Error( 'wpconn_tax', 'Unknown taxonomy.' );
 		}
 		$args     = array_filter(
 			array(
@@ -601,8 +590,8 @@ class WPC_Abilities {
 
 	private static function url_allowed( $url ) {
 		$host    = strtolower( (string) wp_parse_url( $url, PHP_URL_HOST ) );
-		$allowed   = WPC_Settings::lines( 'fetch_hosts' );
-		$allowed[] = WPC_Guard::host();
+		$allowed   = WPConn_Settings::lines( 'fetch_hosts' );
+		$allowed[] = WPConn_Guard::host();
 		return in_array( $host, $allowed, true ) && in_array( wp_parse_url( $url, PHP_URL_SCHEME ), array( 'https', 'http' ), true );
 	}
 
@@ -610,13 +599,13 @@ class WPC_Abilities {
 		self::admin_includes();
 		$url = esc_url_raw( $in['url'] );
 		if ( ! self::url_allowed( $url ) ) {
-			return new WP_Error( 'wpc_url', 'URL host not allowed. Allowed: ' . implode( ', ', array_merge( WPC_Settings::lines( 'fetch_hosts' ), array( WPC_Guard::host() ) ) ) );
+			return new WP_Error( 'wpconn_url', 'URL host not allowed. Allowed: ' . implode( ', ', array_merge( WPConn_Settings::lines( 'fetch_hosts' ), array( WPConn_Guard::host() ) ) ) );
 		}
-		$existing = ! WPC_Settings::get( 'skip_dupes' ) ? array() : get_posts(
+		$existing = ! WPConn_Settings::get( 'skip_dupes' ) ? array() : get_posts(
 			array(
 				'post_type'      => 'attachment',
 				'post_status'    => 'any',
-				'meta_key'       => '_wpc_source_url', // phpcs:ignore
+				'meta_key'       => '_wpconn_source_url', // phpcs:ignore
 				'meta_value'     => $url, // phpcs:ignore
 				'posts_per_page' => 1,
 				'fields'         => 'ids',
@@ -626,7 +615,7 @@ class WPC_Abilities {
 			return array( 'id' => $existing[0], 'url' => wp_get_attachment_url( $existing[0] ), 'skipped' => 'already imported' );
 		}
 		$ym = $in['year_month'] ?? '';
-		if ( ! $ym && WPC_Settings::get( 'keep_paths' ) && preg_match( '#/uploads/(\d{4})/(\d{2})/#', $url, $m ) ) {
+		if ( ! $ym && WPConn_Settings::get( 'keep_paths' ) && preg_match( '#/uploads/(\d{4})/(\d{2})/#', $url, $m ) ) {
 			$ym = $m[1] . '/' . $m[2];
 		}
 		$time = null;
@@ -641,8 +630,8 @@ class WPC_Abilities {
 		$file = array( 'name' => $name, 'tmp_name' => $tmp );
 		$res  = wp_handle_sideload( $file, array( 'test_form' => false ), $time );
 		if ( isset( $res['error'] ) ) {
-			@unlink( $tmp ); // phpcs:ignore
-			return new WP_Error( 'wpc_sideload', $res['error'] );
+			wp_delete_file( $tmp );
+			return new WP_Error( 'wpconn_sideload', $res['error'] );
 		}
 		$post = array(
 			'post_mime_type' => $res['type'],
@@ -659,7 +648,7 @@ class WPC_Abilities {
 			return $id;
 		}
 		wp_update_attachment_metadata( $id, wp_generate_attachment_metadata( $id, $res['file'] ) );
-		update_post_meta( $id, '_wpc_source_url', $url );
+		update_post_meta( $id, '_wpconn_source_url', $url );
 		if ( isset( $in['alt'] ) ) {
 			update_post_meta( $id, '_wp_attachment_image_alt', wp_slash( $in['alt'] ) );
 		}
@@ -669,27 +658,11 @@ class WPC_Abilities {
 	/* --------------------------------------------------------------- files */
 
 	public static function do_list_files( $in ) {
-		return WPC_Files::list_dir( $in['root'], $in['path'] ?? '', ! empty( $in['recursive'] ) );
+		return WPConn_Files::list_dir( $in['root'], $in['path'] ?? '', ! empty( $in['recursive'] ) );
 	}
 
 	public static function do_read_file( $in ) {
-		return WPC_Files::read( $in['root'], $in['path'] );
-	}
-
-	public static function do_write_file( $in ) {
-		return WPC_Files::write( $in['root'], $in['path'], $in['content'], $in['encoding'] ?? 'utf8' );
-	}
-
-	public static function do_restore_file( $in ) {
-		return WPC_Files::restore( (int) $in['backup_id'] );
-	}
-
-	public static function do_list_backups( $in ) {
-		return WPC_Files::backups_for( $in['root'], ltrim( (string) $in['path'], '/' ) );
-	}
-
-	public static function do_delete_file( $in ) {
-		return WPC_Files::delete( $in['root'], $in['path'] );
+		return WPConn_Files::read( $in['root'], $in['path'] );
 	}
 
 	/* ------------------------------------------------------------- network */
@@ -697,7 +670,7 @@ class WPC_Abilities {
 	public static function do_fetch_url( $in ) {
 		$url = esc_url_raw( $in['url'] );
 		if ( ! self::url_allowed( $url ) ) {
-			return new WP_Error( 'wpc_url', 'URL host not allowed. Allowed: ' . implode( ', ', array_merge( WPC_Settings::lines( 'fetch_hosts' ), array( WPC_Guard::host() ) ) ) );
+			return new WP_Error( 'wpconn_url', 'URL host not allowed. Allowed: ' . implode( ', ', array_merge( WPConn_Settings::lines( 'fetch_hosts' ), array( WPConn_Guard::host() ) ) ) );
 		}
 		$max = min( 2097152, max( 1024, (int) ( $in['max_bytes'] ?? 262144 ) ) );
 		$t0  = microtime( true );
@@ -706,7 +679,7 @@ class WPC_Abilities {
 			array(
 				'timeout'     => 30,
 				'redirection' => 0,
-				'user-agent'  => 'WP-Connections/' . WPC_VERSION,
+				'user-agent'  => 'WP-Connections/' . WPCONN_VERSION,
 				'headers'     => array( 'Cache-Control' => 'no-cache' ),
 			)
 		);
@@ -748,7 +721,7 @@ class WPC_Abilities {
 
 	public static function do_read_log( $in ) {
 		$limit = min( 300, max( 1, (int) ( $in['limit'] ?? 50 ) ) );
-		$out   = array( 'tool_log' => WPC_Log::query( array( 'limit' => $limit ) ) );
+		$out   = array( 'tool_log' => WPConn_Log::query( array( 'limit' => $limit ) ) );
 		$debug = WP_CONTENT_DIR . '/debug.log';
 		if ( is_readable( $debug ) ) {
 			$size              = filesize( $debug );
@@ -763,29 +736,29 @@ class WPC_Abilities {
 	private static function seo_target( $in ) {
 		if ( ! empty( $in['id'] ) ) {
 			$p = get_post( (int) $in['id'] );
-			return $p ? array( 'post', $p ) : new WP_Error( 'wpc_not_found', 'Post not found.' );
+			return $p ? array( 'post', $p ) : new WP_Error( 'wpconn_not_found', 'Post not found.' );
 		}
 		if ( ! empty( $in['term_id'] ) || ( ! empty( $in['taxonomy'] ) && ! empty( $in['term'] ) ) ) {
 			$t = ! empty( $in['term_id'] ) ? get_term( (int) $in['term_id'] ) : get_term_by( 'slug', $in['term'], $in['taxonomy'] );
-			return $t && ! is_wp_error( $t ) ? array( 'term', $t ) : new WP_Error( 'wpc_not_found', 'Term not found.' );
+			return $t && ! is_wp_error( $t ) ? array( 'term', $t ) : new WP_Error( 'wpconn_not_found', 'Term not found.' );
 		}
 		return null;
 	}
 
 	public static function do_get_seo( $in ) {
-		$active = WPC_SEO::active();
+		$active = WPConn_SEO::active();
 		$target = self::seo_target( $in );
 		if ( null === $target ) {
-			return array( 'active_seo_plugins' => $active, 'fields' => WPC_SEO::FIELDS );
+			return array( 'active_seo_plugins' => $active, 'fields' => WPConn_SEO::FIELDS );
 		}
 		if ( is_wp_error( $target ) ) {
 			return $target;
 		}
-		$plugin = WPC_SEO::pick( $in['plugin'] ?? '' );
+		$plugin = WPConn_SEO::pick( $in['plugin'] ?? '' );
 		if ( is_wp_error( $plugin ) ) {
 			return $plugin;
 		}
-		$fields = 'post' === $target[0] ? WPC_SEO::get_post( $target[1]->ID, $plugin ) : WPC_SEO::get_term( $target[1], $plugin );
+		$fields = 'post' === $target[0] ? WPConn_SEO::get_post( $target[1]->ID, $plugin ) : WPConn_SEO::get_term( $target[1], $plugin );
 		if ( is_wp_error( $fields ) ) {
 			return $fields;
 		}
@@ -795,20 +768,20 @@ class WPC_Abilities {
 	public static function do_update_seo( $in ) {
 		$target = self::seo_target( $in );
 		if ( null === $target ) {
-			return new WP_Error( 'wpc_input', 'Give id (post/page) or taxonomy + term (or term_id).' );
+			return new WP_Error( 'wpconn_input', 'Give id (post/page) or taxonomy + term (or term_id).' );
 		}
 		if ( is_wp_error( $target ) ) {
 			return $target;
 		}
-		$plugin = WPC_SEO::pick( $in['plugin'] ?? '' );
+		$plugin = WPConn_SEO::pick( $in['plugin'] ?? '' );
 		if ( is_wp_error( $plugin ) ) {
 			return $plugin;
 		}
-		$fields = array_intersect_key( (array) ( $in['fields'] ?? array() ), array_flip( WPC_SEO::FIELDS ) );
+		$fields = array_intersect_key( (array) ( $in['fields'] ?? array() ), array_flip( WPConn_SEO::FIELDS ) );
 		if ( ! $fields ) {
-			return new WP_Error( 'wpc_input', 'fields is empty. Allowed: ' . implode( ', ', WPC_SEO::FIELDS ) );
+			return new WP_Error( 'wpconn_input', 'fields is empty. Allowed: ' . implode( ', ', WPConn_SEO::FIELDS ) );
 		}
-		$r = 'post' === $target[0] ? WPC_SEO::update_post( $target[1]->ID, $plugin, $fields ) : WPC_SEO::update_term( $target[1], $plugin, $fields );
+		$r = 'post' === $target[0] ? WPConn_SEO::update_post( $target[1]->ID, $plugin, $fields ) : WPConn_SEO::update_term( $target[1], $plugin, $fields );
 		if ( is_wp_error( $r ) ) {
 			return $r;
 		}
@@ -821,43 +794,43 @@ class WPC_Abilities {
 
 	public static function do_get_context( $in ) {
 		$mem = array();
-		foreach ( WPC_Settings::get( 'memory_on' ) ? WPC_Context::memory() : array() as $id => $m ) {
+		foreach ( WPConn_Settings::get( 'memory_on' ) ? WPConn_Context::memory() : array() as $id => $m ) {
 			$mem[] = array( 'id' => $id, 'key' => $m['key'], 'value' => $m['value'] );
 		}
 		$skills = array();
-		foreach ( WPC_Context::skills() as $id => $k ) {
+		foreach ( WPConn_Context::skills() as $id => $k ) {
 			if ( $k['on'] ) {
 				$skills[] = array( 'id' => $id, 'name' => $k['name'], 'description' => $k['description'] );
 			}
 		}
-		return array( 'briefing' => WPC_Context::briefing(), 'skills' => $skills, 'memory' => $mem, 'memory_on' => (bool) WPC_Settings::get( 'memory_on' ), 'read_mode' => (bool) WPC_Settings::get( 'read_mode' ) );
+		return array( 'briefing' => WPConn_Context::briefing(), 'skills' => $skills, 'memory' => $mem, 'memory_on' => (bool) WPConn_Settings::get( 'memory_on' ), 'read_mode' => (bool) WPConn_Settings::get( 'read_mode' ) );
 	}
 
 	public static function do_get_skill( $in ) {
-		$all = WPC_Context::skills();
+		$all = WPConn_Context::skills();
 		$k   = $all[ (string) $in['id'] ] ?? null;
 		if ( ! $k || ! $k['on'] ) {
-			return new WP_Error( 'wpc_not_found', 'Skill not found or switched off. Ids: ' . implode( ', ', array_keys( array_filter( $all, function ( $x ) { return $x['on']; } ) ) ) );
+			return new WP_Error( 'wpconn_not_found', 'Skill not found or switched off. Ids: ' . implode( ', ', array_keys( array_filter( $all, function ( $x ) { return $x['on']; } ) ) ) );
 		}
 		return array( 'id' => (string) $in['id'], 'name' => $k['name'], 'description' => $k['description'], 'body' => $k['body'] );
 	}
 
 	public static function do_save_skill( $in ) {
-		$id = WPC_Context::save_skill( (string) ( $in['id'] ?? '' ), (string) $in['name'], (string) ( $in['description'] ?? '' ), (string) $in['body'] );
+		$id = WPConn_Context::save_skill( (string) ( $in['id'] ?? '' ), (string) $in['name'], (string) ( $in['description'] ?? '' ), (string) $in['body'] );
 		return is_wp_error( $id ) ? $id : array( 'saved' => $id );
 	}
 
 	public static function do_remember( $in ) {
-		$id = WPC_Context::remember( (string) $in['key'], (string) $in['value'] );
+		$id = WPConn_Context::remember( (string) $in['key'], (string) $in['value'] );
 		return is_wp_error( $id ) ? $id : array( 'remembered' => $id );
 	}
 
 	public static function do_forget( $in ) {
-		return array( 'forgotten' => WPC_Context::forget( sanitize_title( (string) $in['id'] ) ) );
+		return array( 'forgotten' => WPConn_Context::forget( sanitize_title( (string) $in['id'] ) ) );
 	}
 
 	public static function do_list_changes( $in ) {
-		$rows = WPC_History::query( array( 'limit' => min( 100, (int) ( $in['limit'] ?? 30 ) ), 'type' => (string) ( $in['type'] ?? '' ) ) );
+		$rows = WPConn_History::query( array( 'limit' => min( 100, (int) ( $in['limit'] ?? 30 ) ), 'type' => (string) ( $in['type'] ?? '' ) ) );
 		return array_map( function ( $r ) { return array( 'id' => (int) $r['id'], 'time_utc' => $r['created'], 'type' => $r['type'], 'item' => $r['item'], 'summary' => $r['summary'], 'undone' => (bool) $r['undone'] ); }, $rows );
 	}
 }

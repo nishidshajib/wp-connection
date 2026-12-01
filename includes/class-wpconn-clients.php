@@ -9,7 +9,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-class WPC_Clients {
+class WPConn_Clients {
 
 	/**
 	 * id => name, kind (chat|cli|editor|other), auth (header|oauth|either),
@@ -117,7 +117,7 @@ class WPC_Clients {
 
 	/** The app chosen on the Welcome screen, or null. */
 	public static function chosen() {
-		return self::get( (string) WPC_Settings::get( 'client' ) );
+		return self::get( (string) WPConn_Settings::get( 'client' ) );
 	}
 
 	/** Display name of the chosen app, with a neutral fallback. */
@@ -144,14 +144,14 @@ class WPC_Clients {
 	/** Official icon from assets/icons/ if present, else a generic outline icon. */
 	public static function icon( $id, $kind ) {
 		foreach ( self::ICON_FILES[ $id ] ?? array( $id ) as $name ) {
-			$file = WPC_DIR . '/assets/icons/' . sanitize_file_name( $name ) . '.svg';
+			$file = WPCONN_DIR . '/assets/icons/' . sanitize_file_name( $name ) . '.svg';
 			if ( ! is_readable( $file ) ) {
 				continue;
 			}
 			// A white-only mark (e.g. fill="#ffffff") would vanish on the light tile: show it dark.
 			$head  = (string) file_get_contents( $file, false, null, 0, 400 ); // phpcs:ignore
 			$white = (bool) preg_match( '/<svg[^>]*\sfill="#(?:fff|ffffff)"/i', $head );
-			return '<img class="wpc-brand' . ( $white ? ' wpc-brand-invert' : '' ) . '" src="' . esc_url( WPC_URL . 'assets/icons/' . sanitize_file_name( $name ) . '.svg' ) . '?v=' . (int) filemtime( $file ) . '" alt="" width="24" height="24">';
+			return '<img class="wpconn-brand' . ( $white ? ' wpconn-brand-invert' : '' ) . '" src="' . esc_url( WPCONN_URL . 'assets/icons/' . sanitize_file_name( $name ) . '.svg' ) . '?v=' . (int) filemtime( $file ) . '" alt="" width="24" height="24">';
 		}
 		$paths = array(
 			'chat'   => '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>',

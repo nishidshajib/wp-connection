@@ -29,7 +29,7 @@ Pick your app on the Welcome screen and WP Connection shows the exact steps and 
 - **Welcome screen and per-app setup guide.** Choose your AI app; every screen then uses it.
 - **Two ways in.** API key (`x-api-key` or `Authorization: Bearer`) or OAuth 2.1 sign-in with PKCE for apps that only offer a sign-in button. Named tokens, expiry, read-only preset, rate limit, optional IP allowlist, tokens bound to the site's domain. Only a hash of each token is stored.
 - **Per-tool switches.** Turn each tool on or off: site info, options, maintenance, plugins and themes, posts and pages, terms, media import, files, URL fetch and logs. Destructive tools are off by default.
-- **Sandboxed files.** The AI can only write inside folders you allow. PHP is syntax-checked before saving, and every overwritten file is backed up for one-click restore. `wp-config.php`, `.htaccess`, `wp-admin/` and `wp-includes/` are always blocked.
+- **Sandboxed files (GitHub build).** The AI can only write inside folders you allow. PHP is syntax-checked before saving, and every overwritten file is backed up for one-click restore. `wp-config.php`, `.htaccess`, `wp-admin/` and `wp-includes/` are always blocked.
 - **Staging protection.** `X-Robots-Tag: noindex`, a blocking `robots.txt`, "Discourage search engines" locked on, and outgoing email redirected to a test address.
 - **Production guard.** List your live domains and the plugin refuses to work there, even if it's copied over by mistake.
 - **Self-protection.** The AI can't deactivate WP Connection or the MCP Adapter, manage users, or change protected settings (site URL, admin email, roles, security keys and more).
@@ -41,6 +41,11 @@ Pick your app on the Welcome screen and WP Connection shows the exact steps and 
 - **Read Mode and emergency stop.** One switch makes every connection read-only; a private link switches all connections off, even if you can't log in.
 - **Updates.** GitHub builds update from this repository's releases (with a checksum check when GitHub provides one). WordPress.org builds update through WordPress.org.
 - **Clean removal.** Deactivate temporarily, or remove only this plugin's own tables and settings. Nothing else is touched.
+
+## Two builds
+
+- **WordPress.org** (`wp-connection-wordpressorg.zip`): follows the directory rules. Files are read-only for the AI and plugins install from WordPress.org only. Updates come through WordPress.org.
+- **GitHub** (`wp-connection.zip`, attached to each release): adds file writing (with PHP syntax check and backups), installs from a zip URL and updates from GitHub releases. For your own staging sites.
 
 ## Requirements
 
@@ -108,9 +113,9 @@ Needs pretty permalinks and WordPress installed at the root of the domain (the `
 | --- | --- |
 | Protected resource metadata | `/.well-known/oauth-protected-resource` |
 | Authorization server metadata | `/.well-known/oauth-authorization-server` |
-| Registration | `POST /wp-json/wpc-oauth/v1/register` |
-| Authorization | `/wpc-oauth/authorize` |
-| Token | `POST /wp-json/wpc-oauth/v1/token` |
+| Registration | `POST /wp-json/wpconn-oauth/v1/register` |
+| Authorization | `/wpconn-oauth/authorize` |
+| Token | `POST /wp-json/wpconn-oauth/v1/token` |
 
 Public clients only, PKCE (S256) required, single-use codes that expire after 10 minutes. Tokens issued this way appear on the Access tab and can be revoked there.
 
@@ -128,23 +133,24 @@ Found a security problem? Please contact me through [nishidshajib.com](https://n
 ```
 wp-connection.php          Plugin header, constants, bootstrap
 includes/
-  class-wpc-abilities.php   MCP tools (WordPress Abilities)
-  class-wpc-admin.php       Tools → WP Connection screens
-  class-wpc-auth.php        API key / Bearer token auth
-  class-wpc-clients.php     Supported AI apps and their setup steps
-  class-wpc-oauth.php       OAuth 2.1 sign-in
-  class-wpc-updater.php     GitHub release updates (GitHub build only)
-  class-wpc-files.php       Sandboxed file access and backups
-  class-wpc-guard.php       Production guard and staging protection
-  class-wpc-log.php         Activity log
-  class-wpc-settings.php    Settings and defaults
+  class-wpconn-abilities.php   MCP tools (WordPress Abilities)
+  class-wpconn-admin.php       Tools → WP Connection screens
+  class-wpconn-auth.php        API key / Bearer token auth
+  class-wpconn-clients.php     Supported AI apps and their setup steps
+  class-wpconn-oauth.php       OAuth 2.1 sign-in
+  class-wpconn-updater.php     GitHub release updates (GitHub build only)
+  class-wpconn-files.php       Sandboxed read-only file access
+  class-wpconn-dev-tools.php   File writing, backups and zip installs (GitHub build only)
+  class-wpconn-guard.php       Production guard and staging protection
+  class-wpconn-log.php         Activity log
+  class-wpconn-settings.php    Settings and defaults
 assets/icons/               Optional official app icons (see README there)
 bin/build.sh                Builds the release zips
 ```
 
 ### Releasing a new version
 
-1. Bump the version in three places: the `Version:` header and `WPC_VERSION` in `wp-connection.php`, and `Stable tag:` in `readme.txt`. Add a changelog entry.
+1. Bump the version in three places: the `Version:` header and `WPCONN_VERSION` in `wp-connection.php`, and `Stable tag:` in `readme.txt`. Add a changelog entry.
 2. Run `bash bin/build.sh`. It refuses to build if the three versions don't match, and creates:
    - `dist/wp-connection.zip` — GitHub build (includes the updater)
    - `dist/wp-connection-wordpressorg.zip` — WordPress.org build (no GitHub updater, no "install from zip URL" tool, as the directory guidelines require)

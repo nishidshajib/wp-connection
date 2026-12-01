@@ -7,29 +7,29 @@
  * value, whichever tool caused it. Changes made by people in wp-admin are not
  * recorded. One change, or everything from one AI session, can be undone.
  *
- * Table {prefix}wpc_change_history. Kept for the number of days in settings
+ * Table {prefix}wpconn_change_history. Kept for the number of days in settings
  * (history_days, default 30); old rows are removed by the daily cleanup.
  */
 
 defined( 'ABSPATH' ) || exit;
 
-class WPC_History {
+class WPConn_History {
 
 	/** Options never recorded (noise or secrets). */
-	const SKIP_OPTIONS = '/^(_transient_|_site_transient_|cron$|rewrite_rules$|wpc_|elementor_.*_cache|.*_lock$|recently_activated$|active_plugins$|_wp_session_|auto_core_update|can_compress_scripts$)/';
+	const SKIP_OPTIONS = '/^(_transient_|_site_transient_|cron$|rewrite_rules$|wpconn_|elementor_.*_cache|.*_lock$|recently_activated$|active_plugins$|_wp_session_|auto_core_update|can_compress_scripts$)/';
 	/** Meta keys never recorded. */
-	const SKIP_META = '/^(_edit_lock|_edit_last|_wp_old_slug|_elementor_css|_elementor_page_assets|_wpc_|_encloseme|_pingme)$/';
+	const SKIP_META = '/^(_edit_lock|_edit_last|_wp_old_slug|_elementor_css|_elementor_page_assets|_wpconn_|_encloseme|_pingme)$/';
 	const MAX_BYTES = 2097152; // Larger old values are not stored (undo not offered).
 
 	private static $session = null;
 
 	public static function table() {
 		global $wpdb;
-		return $wpdb->prefix . 'wpc_change_history';
+		return $wpdb->prefix . 'wpconn_change_history';
 	}
 
 	public static function init() {
-		add_action( WPC_Install::CRON, array( __CLASS__, 'cleanup' ) );
+		add_action( WPConn_Install::CRON, array( __CLASS__, 'cleanup' ) );
 		add_action( 'post_updated', array( __CLASS__, 'post_updated' ), 10, 3 );
 		add_action( 'wp_insert_post', array( __CLASS__, 'post_inserted' ), 10, 3 );
 		add_action( 'transition_post_status', array( __CLASS__, 'status_changed' ), 10, 3 );
@@ -48,13 +48,13 @@ class WPC_History {
 	private static $undoing = false;
 
 	private static function active() {
-		return ! self::$undoing && class_exists( 'WPC_Auth' ) && WPC_Auth::current();
+		return ! self::$undoing && class_exists( 'WPConn_Auth' ) && WPConn_Auth::current();
 	}
 
 	private static function session() {
 		if ( null === self::$session ) {
 			$sid = isset( $_SERVER['HTTP_MCP_SESSION_ID'] ) ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_MCP_SESSION_ID'] ) ) : ''; // phpcs:ignore
-			$tok = WPC_Auth::current();
+			$tok = WPConn_Auth::current();
 			self::$session = substr( $sid ? $sid : ( ( $tok['id'] ?? 'x' ) . '-' . gmdate( 'YmdH' ) ), 0, 64 );
 		}
 		return self::$session;
@@ -68,7 +68,7 @@ class WPC_History {
 			array(
 				'created'   => current_time( 'mysql', true ),
 				'session'   => self::session(),
-				'token'     => mb_substr( WPC_Auth::current_name(), 0, 100 ),
+				'token'     => mb_substr( WPConn_Auth::current_name(), 0, 100 ),
 				'type'      => $type,
 				'object_id' => (int) $object_id,
 				'item'      => mb_substr( (string) $item, 0, 255 ),
@@ -234,13 +234,13 @@ class WPC_History {
 		global $wpdb;
 		$r = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . self::table() . ' WHERE id = %d', $id ), ARRAY_A ); // phpcs:ignore
 		if ( ! $r ) {
-			return new WP_Error( 'wpc_history', 'Change not found.' );
+			return new WP_Error( 'wpconn_history', 'Change not found.' );
 		}
 		if ( $r['undone'] ) {
-			return new WP_Error( 'wpc_history', 'Already undone.' );
+			return new WP_Error( 'wpconn_history', 'Already undone.' );
 		}
 		if ( $r['too_big'] ) {
-			return new WP_Error( 'wpc_history', 'The previous value was too large to keep, so this change can’t be undone here.' );
+			return new WP_Error( 'wpconn_history', 'The previous value was too large to keep, so this change can’t be undone here.' );
 		}
 		$old = $r['had_old'] ? maybe_unserialize( $r['old_value'] ) : null;
 		$id_ = (int) $r['object_id'];
@@ -248,7 +248,7 @@ class WPC_History {
 		switch ( $r['type'] ) {
 			case 'post':
 				if ( 'created' === $r['item_key'] ) {
-					$res = wp_trash_post( $id_ ) ? true : new WP_Error( 'wpc_history', 'Could not move the post to the trash.' );
+					$res = wp_trash_post( $id_ ) ? true : new WP_Error( 'wpconn_history', 'Could not move the post to the trash.' );
 				} elseif ( 'status' === $r['item_key'] ) {
 					$res = wp_update_post( array( 'ID' => $id_, 'post_status' => (string) $old ), true );
 				} else {
@@ -277,7 +277,7 @@ class WPC_History {
 				$res = is_wp_error( $res ) ? $res : true;
 				break;
 			default:
-				$res = new WP_Error( 'wpc_history', 'Unknown change type.' );
+				$res = new WP_Error( 'wpconn_history', 'Unknown change type.' );
 		}
 		self::$undoing = false;
 		if ( is_wp_error( $res ) ) {
@@ -287,7 +287,7 @@ class WPC_History {
 		if ( in_array( $r['type'], array( 'post', 'postmeta' ), true ) ) {
 			clean_post_cache( $id_ );
 		}
-		WPC_Log::add( 'undo', $r['summary'], true, 'Undone in wp-admin', null, true );
+		WPConn_Log::add( 'undo', $r['summary'], true, 'Undone in wp-admin', null, true );
 		return true;
 	}
 
@@ -306,7 +306,7 @@ class WPC_History {
 
 	public static function cleanup() {
 		global $wpdb;
-		$days = max( 1, (int) WPC_Settings::get( 'history_days' ) );
+		$days = max( 1, (int) WPConn_Settings::get( 'history_days' ) );
 		$wpdb->query( $wpdb->prepare( 'DELETE FROM ' . self::table() . ' WHERE created < %s', gmdate( 'Y-m-d H:i:s', time() - $days * DAY_IN_SECONDS ) ) ); // phpcs:ignore
 	}
 }
