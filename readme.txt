@@ -2,13 +2,13 @@
 Contributors: nishid
 Tags: mcp, ai, staging, connector, abilities
 Requires at least: 6.9
-Tested up to: 6.9
+Tested up to: 7.2
 Requires PHP: 8.0
 Stable tag: 1.3.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Connect a staging WordPress site to an AI assistant (Claude, ChatGPT, Cursor, VS Code, Gemini CLI or any MCP client) through the WordPress MCP Adapter.
+Connect a staging WordPress site to AI apps (Claude, ChatGPT, Cursor, VS Code or any MCP client) through the WordPress MCP Adapter.
 
 == Description ==
 
