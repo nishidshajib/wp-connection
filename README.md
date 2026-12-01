@@ -1,3 +1,5 @@
+![WP Connection](.wordpress-org/banner-1544x500.png)
+
 # WP Connection
 
 **Connect a staging WordPress site to your AI assistant — safely.**

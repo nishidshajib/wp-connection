@@ -13,7 +13,7 @@ if [ "$VER" != "$STABLE" ] || [ "$VER" != "$DEF" ]; then
 fi
 TMP=$(mktemp -d)
 mkdir -p dist "$TMP/wp-connection"
-rsync -a --exclude dist --exclude bin --exclude '.git*' --exclude '.DS_Store' --exclude '*.zip' --exclude 'assets/icons/README.md' --exclude README.md --exclude CHANGELOG.md ./ "$TMP/wp-connection/"
+rsync -a --exclude dist --exclude bin --exclude '.git*' --exclude .wordpress-org --exclude '.DS_Store' --exclude '*.zip' --exclude 'assets/icons/README.md' --exclude README.md --exclude CHANGELOG.md ./ "$TMP/wp-connection/"
 ( cd "$TMP" && zip -qr "$TMP/github.zip" wp-connection )
 cp "$TMP/github.zip" dist/wp-connection.zip
 rm "$TMP/wp-connection/includes/class-wpc-updater.php"

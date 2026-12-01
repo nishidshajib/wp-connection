@@ -373,9 +373,12 @@ class WPC_Admin {
 		?>
 		<div class="wrap wpc">
 			<div class="wpc-head">
-				<div>
+				<div class="wpc-brand">
+					<img src="<?php echo esc_url( WPC_URL . 'assets/logo.png' ); ?>" width="76" height="36" alt="">
+					<div>
 					<h1>WP Connection</h1>
 					<span class="wpc-muted">Version <?php echo esc_html( WPC_VERSION ); ?><?php $up = self::update_available(); if ( $up ) { echo ' · <a href="' . esc_url( self::url( 'updates' ) ) . '">Version ' . esc_html( $up ) . ' available</a>'; } ?> · Connects this staging site to your AI assistant through the WordPress MCP Adapter</span>
+				</div>
 				</div>
 				<div class="wpc-head-right">
 					<?php
