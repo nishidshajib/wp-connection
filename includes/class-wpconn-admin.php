@@ -537,7 +537,7 @@ class WPConn_Admin {
 			self::row( 'API key header', 'The app sends x-api-key (or Authorization: Bearer) with a token from above. Works with Claude, Claude Code, Cursor, VS Code and Gemini CLI.', self::tag( 'Always on', 'ok' ) );
 			ob_start(); self::sw( 'oauth_on', $s['oauth_on'], 'OAuth sign-in' );
 			self::row( 'OAuth sign-in', 'The app opens a WordPress approval screen. An administrator picks the preset and expiry there, and a token is created. Needs pretty permalinks and WordPress at the root of the domain.', ob_get_clean() );
-			self::row( 'Allowed redirect hosts', 'OAuth only returns to these app domains, one per line. Add the domain your app shows when you create the connector. Local addresses (localhost) are always allowed.', '<textarea name="oauth_redirect_hosts" rows="3" cols="30" aria-label="Allowed redirect hosts" placeholder="app.example.com">' . esc_textarea( $s['oauth_redirect_hosts'] ) . '</textarea>' );
+			self::row( 'Allowed redirect hosts', 'OAuth only returns to these app domains, one per line. Claude (claude.ai, claude.com) and ChatGPT (chatgpt.com) are in by default; add other apps’ domains here. If the list is empty, those defaults are used. Local addresses (localhost) are always allowed.', '<textarea name="oauth_redirect_hosts" rows="3" cols="30" aria-label="Allowed redirect hosts" placeholder="app.example.com">' . esc_textarea( $s['oauth_redirect_hosts'] ) . '</textarea>' );
 			$oc = WPConn_OAuth::clients();
 			if ( $oc ) {
 				echo '<div class="wpconn-stack"><strong>Apps registered for sign-in</strong><div class="wpconn-scroll"><table class="wpconn-table widefat"><thead><tr><th>Name (as the app calls itself)</th><th>Returns to</th><th>Registered</th></tr></thead><tbody>';

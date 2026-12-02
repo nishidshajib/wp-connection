@@ -19,6 +19,9 @@ defined( 'ABSPATH' ) || exit;
 
 class WPConn_OAuth {
 
+	/** Sign-in callback domains of the main AI apps. Every sign-in still needs an administrator to approve it. */
+	const DEFAULT_REDIRECT_HOSTS = array( 'claude.ai', 'claude.com', 'chatgpt.com' );
+
 	const CLIENTS = 'wpconn_oauth_clients';
 	const NS      = 'wpconn-oauth/v1';
 
@@ -73,7 +76,11 @@ class WPConn_OAuth {
 		if ( in_array( $host, array( 'localhost', '127.0.0.1', '::1' ), true ) ) {
 			return in_array( $p['scheme'], array( 'http', 'https' ), true );
 		}
-		return 'https' === $p['scheme'] && in_array( $host, WPConn_Settings::lines( 'oauth_redirect_hosts' ), true );
+		$hosts = WPConn_Settings::lines( 'oauth_redirect_hosts' );
+		if ( ! $hosts ) {
+			$hosts = self::DEFAULT_REDIRECT_HOSTS; // An empty list (saved before 1.3.2) means the known AI apps.
+		}
+		return 'https' === $p['scheme'] && in_array( $host, $hosts, true );
 	}
 
 	/* ----------------------------------------------------- front endpoints */

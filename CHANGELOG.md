@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.3.2
+- OAuth sign-in works with Claude and ChatGPT out of the box: claude.ai, claude.com and chatgpt.com are allowed redirect hosts by default (an empty list also means these). Before, sign-in failed with "Couldn't reach" until the hosts were added by hand.
+
 ## 1.3.1
 - Prepared for the WordPress.org directory: the WordPress.org version reads files but never writes, deletes or restores them, and installs plugins from WordPress.org only. The GitHub version keeps file writing for developers.
 - Longer, unique code prefix (wpconn_). Settings, tokens, logs and history move over automatically on update; connected AI apps keep working and old emergency-stop links still work.

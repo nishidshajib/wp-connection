@@ -64,7 +64,7 @@ class WPConn_Settings {
 			'read_mode'       => false,
 			'stop_key'        => '',
 			'oauth_on'        => false,
-			'oauth_redirect_hosts' => '',
+			'oauth_redirect_hosts' => "claude.ai\nclaude.com\nchatgpt.com",
 			'github_repo'     => WPCONN_GITHUB_REPO,
 			'update_channel'  => 'stable',
 			'github_token'    => '',
