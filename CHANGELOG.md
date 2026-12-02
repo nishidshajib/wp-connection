@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.3.5
+- Staging robots.txt still blocks crawlers but now allows the sign-in discovery files, sign-in endpoints and MCP address, because some AI services obey robots.txt when connecting.
+
 ## 1.3.4
 - OAuth sign-in supports Client ID Metadata Documents, so Claude's recommended "Use Claude's published identity" option works as well as "Register automatically".
 - The Activity log now shows each sign-in step (discovery, sign-in page, errors, and attempts while sign-in is switched off), so a failed connection shows where it stopped.

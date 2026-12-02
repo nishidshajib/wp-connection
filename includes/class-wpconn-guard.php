@@ -54,7 +54,10 @@ class WPConn_Guard {
 
 	public static function robots_txt( $txt ) {
 		if ( self::protect() && WPConn_Settings::get( 'robots_block' ) ) {
-			return "# Staging site: crawling is blocked.\nUser-agent: *\nDisallow: /\n";
+			// Everything is blocked except what AI apps need to connect (sign-in discovery,
+			// the sign-in endpoints and the MCP address): some AI services obey robots.txt.
+			$ns = '/wp-json/' . WPConn_Auth::route_namespace() . '/';
+			return "# Staging site: crawling is blocked.\nUser-agent: *\nAllow: /.well-known/oauth-\nAllow: /.well-known/openid-configuration\nAllow: {$ns}\nAllow: /wp-json/wpconn-oauth/\nAllow: /wpconn-oauth/\nDisallow: /\n";
 		}
 		return $txt;
 	}

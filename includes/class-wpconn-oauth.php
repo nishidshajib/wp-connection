@@ -141,7 +141,7 @@ class WPConn_OAuth {
 
 	public static function front_routes() {
 		$rel = self::rel_path();
-		if ( 0 === strpos( $rel, '/.well-known/oauth-' ) ) {
+		if ( 0 === strpos( $rel, '/.well-known/oauth-' ) || 0 === strpos( $rel, '/.well-known/openid-configuration' ) ) {
 			self::note( 'oauth-discovery', substr( $rel, 13, 40 ), self::enabled(), self::enabled() ? 'App read the sign-in details' : 'App looked for sign-in, but OAuth sign-in is switched off' );
 		}
 		if ( 0 === strpos( $rel, '/.well-known/oauth-protected-resource' ) ) {

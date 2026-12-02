@@ -4,7 +4,7 @@ Tags: mcp, ai, staging, connector, abilities
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.0
-Stable tag: 1.3.4
+Stable tag: 1.3.5
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -67,6 +67,9 @@ Transients: wpconn_*
 Deactivate → choose "Deactivate temporarily" (keeps everything) or "Deactivate and delete this plugin's tables" (removes only the items above). Deleting the plugin also removes only the items above. Nothing belonging to other plugins or WordPress core is touched.
 
 == Changelog ==
+
+= 1.3.5 =
+* Staging robots.txt still blocks crawlers but now allows the sign-in discovery files, sign-in endpoints and MCP address, because some AI services obey robots.txt when connecting.
 
 = 1.3.4 =
 * OAuth sign-in supports Client ID Metadata Documents, so Claude's recommended "Use Claude's published identity" option works as well as "Register automatically".
