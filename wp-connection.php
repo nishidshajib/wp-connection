@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       WP Connection
  * Description:       Connects a staging WordPress site to AI apps (Claude, ChatGPT, Cursor, VS Code and any MCP client) through the WordPress MCP Adapter, with API-key or OAuth access, per-tool permissions, change history with undo, staging protection and an activity log. Refuses to run on blocked (production) domains.
- * Version:           1.3.3
+ * Version:           1.3.4
  * Requires at least: 6.9
  * Requires PHP:      8.0
  * Author:            Nishid Shajib
@@ -15,7 +15,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'WPCONN_VERSION', '1.3.3' );
+define( 'WPCONN_VERSION', '1.3.4' );
 define( 'WPCONN_DB_VERSION', '2' );
 define( 'WPCONN_FILE', __FILE__ );
 define( 'WPCONN_DIR', __DIR__ );

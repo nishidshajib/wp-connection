@@ -60,6 +60,51 @@ class WPConn_OAuth {
 		return is_array( $c ) ? $c : array();
 	}
 
+	/**
+	 * Look up an app by client_id: a registered app (dynamic registration), or a
+	 * Client ID Metadata Document, where the client_id is an https URL that
+	 * describes the app (what Claude calls "Use Claude's published identity").
+	 */
+	public static function client( $id ) {
+		$id      = (string) $id;
+		$clients = self::clients();
+		if ( isset( $clients[ $id ] ) ) {
+			return $clients[ $id ];
+		}
+		if ( 0 !== strpos( $id, 'https://' ) || strlen( $id ) > 500 ) {
+			return null;
+		}
+		$key  = 'wpconn_cimd_' . md5( $id );
+		$doc  = get_transient( $key );
+		if ( ! is_array( $doc ) ) {
+			$res = wp_safe_remote_get( $id, array( 'timeout' => 10, 'redirection' => 0, 'limit_response_size' => 65536, 'headers' => array( 'Accept' => 'application/json' ) ) );
+			$doc = is_wp_error( $res ) || 200 !== (int) wp_remote_retrieve_response_code( $res ) ? null : json_decode( (string) wp_remote_retrieve_body( $res ), true );
+			if ( ! is_array( $doc ) || ( $doc['client_id'] ?? '' ) !== $id || empty( $doc['redirect_uris'] ) || ! is_array( $doc['redirect_uris'] ) ) {
+				self::note( 'oauth-client', (string) wp_parse_url( $id, PHP_URL_HOST ), false, 'Could not read the app’s published identity (client ID metadata document).' );
+				return null;
+			}
+			set_transient( $key, $doc, HOUR_IN_SECONDS );
+		}
+		$uris = array_values( array_filter( array_map( 'strval', $doc['redirect_uris'] ), array( __CLASS__, 'redirect_ok' ) ) );
+		if ( ! $uris ) {
+			return null;
+		}
+		$name = sanitize_text_field( (string) ( $doc['client_name'] ?? '' ) );
+		return array( 'name' => $name ? mb_substr( $name, 0, 80 ) : (string) wp_parse_url( $id, PHP_URL_HOST ), 'redirect_uris' => $uris, 'published' => true );
+	}
+
+	/** Log a step of the sign-in flow (at most once per step, IP and 10 minutes). */
+	private static function note( $step, $target, $ok, $message ) {
+		$ip  = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
+		$key = 'wpconn_oanote_' . md5( $step . $target . $ok . $ip );
+		if ( get_transient( $key ) ) {
+			return;
+		}
+		set_transient( $key, 1, 10 * MINUTE_IN_SECONDS );
+		$ua = isset( $_SERVER['HTTP_USER_AGENT'] ) ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_USER_AGENT'] ) ) : '';
+		WPConn_Log::add( $step, $target, $ok, $message . ( $ip ? ' From ' . $ip : '' ) . ( $ua ? ' (' . mb_substr( $ua, 0, 60 ) . ')' : '' ) . '.' );
+	}
+
 	public static function remove_client( $id ) {
 		$c = self::clients();
 		unset( $c[ $id ] );
@@ -96,6 +141,9 @@ class WPConn_OAuth {
 
 	public static function front_routes() {
 		$rel = self::rel_path();
+		if ( 0 === strpos( $rel, '/.well-known/oauth-' ) ) {
+			self::note( 'oauth-discovery', substr( $rel, 13, 40 ), self::enabled(), self::enabled() ? 'App read the sign-in details' : 'App looked for sign-in, but OAuth sign-in is switched off' );
+		}
 		if ( 0 === strpos( $rel, '/.well-known/oauth-protected-resource' ) ) {
 			self::json( self::enabled() ? self::resource_metadata() : array( 'error' => 'not_found' ), self::enabled() ? 200 : 404 );
 		}
@@ -128,6 +176,7 @@ class WPConn_OAuth {
 			'code_challenge_methods_supported'      => array( 'S256' ),
 			'token_endpoint_auth_methods_supported' => array( 'none' ),
 			'scopes_supported'                      => array( 'mcp' ),
+			'client_id_metadata_document_supported' => true,
 		);
 	}
 
@@ -153,8 +202,8 @@ class WPConn_OAuth {
 		if ( ! self::enabled() ) {
 			self::page( 'Sign-in is switched off', '<p>OAuth sign-in is not enabled for WP Connection on this site.</p>' );
 		}
-		$clients = self::clients();
-		$client  = $clients[ $p['client_id'] ] ?? null;
+		$client = self::client( $p['client_id'] );
+		self::note( 'oauth-authorize', $client ? $client['name'] : 'unknown app', (bool) $client, $client ? 'Sign-in page opened' : 'Sign-in page opened by an unknown app' );
 		if ( ! $client || ! in_array( $p['redirect_uri'], $client['redirect_uris'], true ) || ! self::redirect_ok( $p['redirect_uri'] ) ) {
 			self::page( 'Unknown app', '<p>This app is not registered here, or its return address does not match. Start the connection again from the app.</p>' );
 		}
@@ -252,6 +301,7 @@ class WPConn_OAuth {
 	}
 
 	private static function oauth_error( $code, $desc, $status = 400 ) {
+		self::note( 'oauth-error', $code, false, $desc );
 		$r = new WP_REST_Response( array( 'error' => $code, 'error_description' => $desc ), $status );
 		$r->header( 'Cache-Control', 'no-store' );
 		return $r;
@@ -331,11 +381,11 @@ class WPConn_OAuth {
 			|| strlen( $verifier ) < 43 || ! hash_equals( $data['challenge'], $expected ) ) {
 			return self::oauth_error( 'invalid_grant', 'client_id, redirect_uri or code_verifier does not match.' );
 		}
-		$clients = self::clients();
-		if ( ! isset( $clients[ $data['client_id'] ] ) || ! user_can( (int) $data['user_id'], 'manage_options' ) ) {
+		$client = self::client( $data['client_id'] );
+		if ( ! $client || ! user_can( (int) $data['user_id'], 'manage_options' ) ) {
 			return self::oauth_error( 'invalid_grant', 'The app or the approving user is no longer allowed.' );
 		}
-		$name  = $clients[ $data['client_id'] ]['name'] . ' (OAuth)';
+		$name  = $client['name'] . ' (OAuth)';
 		$token = WPConn_Auth::create( $name, (int) $data['user_id'], (int) $data['days'], $data['preset'], $data['client_id'] );
 		WPConn_Log::add( 'token-created', $name, true, 'Token issued through OAuth sign-in', null, true );
 		$out = array( 'access_token' => $token, 'token_type' => 'Bearer', 'scope' => 'mcp' );

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.4
+- OAuth sign-in supports Client ID Metadata Documents, so Claude's recommended "Use Claude's published identity" option works as well as "Register automatically".
+- The Activity log now shows each sign-in step (discovery, sign-in page, errors, and attempts while sign-in is switched off), so a failed connection shows where it stopped.
+
 ## 1.3.3
 - Connection doctor: fixed a false "Blocked before WordPress" result on sites without a persistent object cache. The test request now also counts as reaching WordPress when WP Connection itself answered it.
 
