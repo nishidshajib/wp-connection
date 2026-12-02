@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.3.3
+- Connection doctor: fixed a false "Blocked before WordPress" result on sites without a persistent object cache. The test request now also counts as reaching WordPress when WP Connection itself answered it.
+
 ## 1.3.2
 - OAuth sign-in works with Claude and ChatGPT out of the box: claude.ai, claude.com and chatgpt.com are allowed redirect hosts by default (an empty list also means these). Before, sign-in failed with "Couldn't reach" until the hosts were added by hand.
 

@@ -4,7 +4,7 @@ Tags: mcp, ai, staging, connector, abilities
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.0
-Stable tag: 1.3.2
+Stable tag: 1.3.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -67,6 +67,9 @@ Transients: wpconn_*
 Deactivate → choose "Deactivate temporarily" (keeps everything) or "Deactivate and delete this plugin's tables" (removes only the items above). Deleting the plugin also removes only the items above. Nothing belonging to other plugins or WordPress core is touched.
 
 == Changelog ==
+
+= 1.3.3 =
+* Connection doctor: fixed a false "Blocked before WordPress" result on sites without a persistent object cache. The test request now also counts as reaching WordPress when WP Connection itself answered it.
 
 = 1.3.2 =
 * OAuth sign-in works with Claude and ChatGPT out of the box: claude.ai, claude.com and chatgpt.com are allowed redirect hosts by default (an empty list also means these). Before, sign-in failed with "Couldn't reach" until the hosts were added by hand.

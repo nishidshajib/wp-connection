@@ -126,6 +126,12 @@ class WPConn_Doctor {
 			)
 		);
 		$ms   = (int) round( ( microtime( true ) - $t0 ) * 1000 );
+		// The test request ran in another PHP process. Without a persistent object cache this
+		// process still holds the value it set above, so drop that copy before reading.
+		if ( ! wp_using_ext_object_cache() ) {
+			wp_cache_delete( '_transient_wpconn_probe_' . $nonce, 'options' );
+			wp_cache_delete( '_transient_timeout_wpconn_probe_' . $nonce, 'options' );
+		}
 		$seen = get_transient( 'wpconn_probe_' . $nonce );
 		delete_transient( 'wpconn_probe_' . $nonce );
 		if ( is_wp_error( $res ) ) {
@@ -133,12 +139,21 @@ class WPConn_Doctor {
 		} else {
 			$code    = (int) wp_remote_retrieve_response_code( $res );
 			$reached = is_array( $seen ) && ! empty( $seen['reached'] );
+			if ( ! $reached && false !== strpos( (string) wp_remote_retrieve_body( $res ), '"code":"wpconn_' ) ) {
+				// WP Connection itself answered, so the request did reach WordPress; only the header check is unknown.
+				$reached = true;
+				$seen    = array( 'reached' => true, 'api_key' => null, 'authz' => null );
+			}
 			if ( ! $reached ) {
 				$out[] = self::c( 'Test request reaches WordPress', 'Answer: HTTP ' . $code, 'bad', 'Blocked before WordPress: the server or a firewall answered ' . $code . '. Ask your host to allow /wp-json/' . WPConn_Auth::route_namespace() . '/mcp' );
 			} else {
 				$out[] = self::c( 'Test request reaches WordPress', 'Answer: HTTP ' . $code . ' (401 is expected for the test key)', 401 === $code ? 'ok' : 'warn', 401 === $code ? 'Yes' : 'Reached, but answered ' . $code );
-				$out[] = self::c( 'x-api-key header arrives', 'Some servers strip custom headers', $seen['api_key'] ? 'ok' : 'bad', $seen['api_key'] ? 'Yes' : 'Removed by the server: ask the host to pass the x-api-key header' );
-				$out[] = self::c( 'Authorization header arrives', 'Needed for OAuth and Bearer tokens', $seen['authz'] ? 'ok' : 'warn', $seen['authz'] ? 'Yes' : 'Removed by the server: use x-api-key, or add "CGIPassAuth On" (Apache)' );
+				if ( null === $seen['api_key'] ) {
+					$out[] = self::c( 'Headers arrive', 'x-api-key and Authorization', 'info', 'Not checked on this host. If an app with a correct token is refused with “No API key sent”, the server removed the header.' );
+				} else {
+					$out[] = self::c( 'x-api-key header arrives', 'Some servers strip custom headers', $seen['api_key'] ? 'ok' : 'bad', $seen['api_key'] ? 'Yes' : 'Removed by the server: ask the host to pass the x-api-key header' );
+					$out[] = self::c( 'Authorization header arrives', 'Needed for OAuth and Bearer tokens', $seen['authz'] ? 'ok' : 'warn', $seen['authz'] ? 'Yes' : 'Removed by the server: use x-api-key, or add "CGIPassAuth On" (Apache)' );
+				}
 			}
 			$cache = strtolower( (string) wp_remote_retrieve_header( $res, 'x-cache' ) . ' ' . (string) wp_remote_retrieve_header( $res, 'cf-cache-status' ) . ' ' . (string) wp_remote_retrieve_header( $res, 'x-litespeed-cache' ) . ' ' . (string) wp_remote_retrieve_header( $res, 'x-proxy-cache' ) );
 			$cached = false !== strpos( $cache, 'hit' );
