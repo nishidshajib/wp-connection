@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.6
+- OAuth sign-in also answers at the default MCP addresses (/register, /token, /authorize), which apps use when they can't read the server details.
+- The Activity log records every request an app makes to a sign-in address, with the answer code.
+
 ## 1.3.5
 - Staging robots.txt still blocks crawlers but now allows the sign-in discovery files, sign-in endpoints and MCP address, because some AI services obey robots.txt when connecting.
 

@@ -27,6 +27,7 @@ class WPConn_OAuth {
 
 	public static function init() {
 		add_action( 'parse_request', array( __CLASS__, 'front_routes' ), 0 );
+		add_action( 'shutdown', array( __CLASS__, 'trace' ) );
 		add_action( 'rest_api_init', array( __CLASS__, 'rest_routes' ) );
 		add_filter( 'rest_post_dispatch', array( __CLASS__, 'challenge' ), 20, 3 );
 	}
@@ -93,6 +94,23 @@ class WPConn_OAuth {
 		return array( 'name' => $name ? mb_substr( $name, 0, 80 ) : (string) wp_parse_url( $id, PHP_URL_HOST ), 'redirect_uris' => $uris, 'published' => true );
 	}
 
+	/**
+	 * Record every request an app makes to a sign-in address, with its answer code,
+	 * so the Activity log shows exactly where a connection stops.
+	 */
+	public static function trace() {
+		if ( is_user_logged_in() ) {
+			return;
+		}
+		$rel = untrailingslashit( self::rel_path() );
+		if ( ! preg_match( '#^(/\.well-known/|/wp-json/' . preg_quote( self::NS, '#' ) . '|/wpconn-oauth/|/register$|/token$|/authorize$)#', $rel ) ) {
+			return;
+		}
+		$method = isset( $_SERVER['REQUEST_METHOD'] ) ? strtoupper( sanitize_key( wp_unslash( $_SERVER['REQUEST_METHOD'] ) ) ) : 'GET';
+		$code   = (int) http_response_code();
+		self::note( 'oauth-request', $method . ' ' . substr( $rel, 0, 60 ), $code < 400, 'Answered ' . $code );
+	}
+
 	/** Log a step of the sign-in flow (at most once per step, IP and 10 minutes). */
 	private static function note( $step, $target, $ok, $message ) {
 		$ip  = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
@@ -149,6 +167,24 @@ class WPConn_OAuth {
 		}
 		if ( 0 === strpos( $rel, '/.well-known/oauth-authorization-server' ) || 0 === strpos( $rel, '/.well-known/openid-configuration' ) ) {
 			self::json( self::enabled() ? self::server_metadata() : array( 'error' => 'not_found' ), self::enabled() ? 200 : 404 );
+		}
+		// Default endpoints from the MCP spec, used by apps that could not read the server
+		// metadata: /register, /token and /authorize at the root of the site.
+		$method = isset( $_SERVER['REQUEST_METHOD'] ) ? strtoupper( sanitize_key( wp_unslash( $_SERVER['REQUEST_METHOD'] ) ) ) : 'GET';
+		if ( 'POST' === $method && in_array( untrailingslashit( $rel ), array( '/register', '/token' ), true ) ) {
+			self::note( 'oauth-fallback', untrailingslashit( $rel ), true, 'App used the default sign-in address' );
+			$route = untrailingslashit( $rel );
+			$req   = new WP_REST_Request( 'POST', '/' . self::NS . $route );
+			$type  = isset( $_SERVER['CONTENT_TYPE'] ) ? sanitize_text_field( wp_unslash( $_SERVER['CONTENT_TYPE'] ) ) : '';
+			$req->set_header( 'Content-Type', $type );
+			$req->set_body( (string) file_get_contents( 'php://input' ) );
+			$req->set_body_params( wp_unslash( $_POST ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- OAuth endpoint, verified by PKCE and client checks.
+			$res = '/register' === $route ? self::register( $req ) : self::token( $req );
+			self::json( $res->get_data(), $res->get_status() );
+		}
+		if ( '/authorize' === untrailingslashit( $rel ) && isset( $_GET['client_id'], $_GET['response_type'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			self::note( 'oauth-fallback', '/authorize', true, 'App used the default sign-in address' );
+			self::authorize();
 		}
 		$q = isset( $_GET['wpconn_oauth'] ) ? sanitize_key( wp_unslash( $_GET['wpconn_oauth'] ) ) : ''; // phpcs:ignore
 		if ( '/wpconn-oauth/authorize' === untrailingslashit( $rel ) || 'authorize' === $q ) {
